@@ -336,3 +336,7 @@ button.ghost { min-height: 40px; }
 .coin-row small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 .coin-row .cp small.up { color: var(--win); } .coin-row .cp small.down { color: var(--red); }
 .coin-desc { margin: 0; }
+
+.lev-pos { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--brass); border-radius: 10px; background: var(--bg); }
+.lev-pos > b { font-size: 15px; overflow-wrap: anywhere; }
+.lev-pos .btc-hold small { overflow-wrap: anywhere; }
