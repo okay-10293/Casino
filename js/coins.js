@@ -1,4 +1,4 @@
-/* 코인: 게임머니로 코인을 사고파는 모의 투자 탭.
+/* 코인: 게임머니로 코인을 사고파는 모의 투자 탭. (모든 코인의 변동폭은 VOL_MULT = 5배)
    - 비트코인: Coinbase 공개 시세(읽기 전용)를 10초마다 가져온다. 연결이 안 되면 시뮬레이션 가격.
    - 오케이코인/루나코인/치킨코인/거북코인: 우리끼리 만든 가짜 코인. 시세는 "지금 시각"만으로 계산하는 식이라
      서버 없이도 접속한 모두에게 같은 가격이 보이고, 지난 1시간 그래프도 바로 그려진다.
@@ -15,6 +15,8 @@
   var SAT = 100000000;        // 1코인 = 1억 단위 (정수로 들고 있어서 소수점 오차가 없다)
   var POLL = 10000, TICK = 5000, MAXPTS = 60, STEP = 60000, MIN_TRADE = 1000, LSTEP = 30000;
   var FEED = 'https://api.coinbase.com/v2/prices/BTC-USD/spot';
+  var VOL_MULT = 5;           // 모든 코인의 변동폭 배수 (가상 코인은 vol/mag, 비트코인은 처음 본 가격 대비 변동)
+  var btcAnchor = 0;          // 비트코인: 처음 본 실제 가격(USD). 이 가격 대비 오르내림을 VOL_MULT배로 키워서 보여준다
 
   /* base: 기준 가격(게임머니), vol: 변동폭, ev: 30분마다 급등/급락이 터질 확률, mag: 급변 크기, crash: 급변이 급락일 확률 */
   var COINS = [
@@ -50,13 +52,13 @@
   function priceAt(c, t) {
     var s = seedOf(c.id), lp = 0, k, j;
     for (k = 0; k < LAYERS.length; k++) lp += LAYERS[k][1] * noise(s + k * 7919, t / LAYERS[k][0]);
-    lp *= c.vol;
+    lp *= c.vol * VOL_MULT;
     if (c.ev > 0) {                              // 급등/급락: 2분 동안 확 움직이고 20분 정도에 걸쳐 돌아온다
       var e = Math.floor(t / EPOCH);
       for (j = e - 2; j <= e; j++) {
         if (hash(s + 991, j) >= c.ev) continue;
         var dt = t - j * EPOCH, shape = dt < RAMP ? dt / RAMP : Math.exp(-(dt - RAMP) / DECAY);
-        lp += (hash(s + 17, j) < c.crash ? -1 : 1) * c.mag * shape;
+        lp += (hash(s + 17, j) < c.crash ? -1 : 1) * c.mag * VOL_MULT * shape;
       }
     }
     return Math.max(1, Math.round(c.base * Math.exp(lp)));
@@ -73,6 +75,7 @@
   function load() {
     try {
       var s = JSON.parse(localStorage.getItem(KEY));
+      if (s && s._btcAnchor > 0 && isFinite(s._btcAnchor)) btcAnchor = s._btcAnchor;
       if (s) COINS.forEach(function (c) {
         if (okEntry(s[c.id])) W[c.id] = { sats: Math.floor(s[c.id].sats), cost: Math.floor(s[c.id].cost) };
         if (s._lev && okPos(s._lev[c.id])) { var x = s._lev[c.id]; L[c.id] = { lev: x.lev, margin: Math.floor(x.margin), units: Math.floor(x.units), entry: x.entry, t: x.t, last: x.last }; }
@@ -86,6 +89,7 @@
   function save() {
     try {
       var o = { _lev: L };
+      if (btcAnchor > 0) o._btcAnchor = btcAnchor;
       COINS.forEach(function (c) { o[c.id] = W[c.id]; });
       localStorage.setItem(KEY, JSON.stringify(o));
     } catch (e) {}
@@ -108,7 +112,10 @@
     });
   }
   function setBtc(v, isLive) {
-    var m = M.BTC; m.usd = v; m.price = Math.round(v * RATE); m.live = !!isLive;
+    var m = M.BTC;
+    if (!btcAnchor && isLive) { btcAnchor = v; save(); }       // 처음 본 진짜 가격을 기준으로 삼는다 (그 순간엔 가격이 그대로라 이어서 보임)
+    var shown = btcAnchor ? btcAnchor * Math.pow(v / btcAnchor, VOL_MULT) : v;
+    m.usd = v; m.price = Math.max(1, Math.round(shown * RATE)); m.live = !!isLive;
     if (!m.start) m.start = m.price;
     m.hist.push(m.price); if (m.hist.length > MAXPTS) m.hist.shift();
   }
@@ -285,7 +292,7 @@
     q('[data-badge]').classList.toggle('sim', c.real && !!p && !m.live);
     q('[data-desc]').textContent = c.real ? '진짜 비트코인 시세를 따라가. 1달러 = 게임머니 1,400.' : c.desc;
     q('[data-price]').textContent = p ? '1 ' + c.id + ' = ' + C.fmt(p) : '—';
-    q('[data-usd]').textContent = c.real && p ? '$' + m.usd.toLocaleString('en-US', { maximumFractionDigits: 2 }) : '';
+    q('[data-usd]').textContent = c.real && p ? '실제 $' + m.usd.toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' · 변동 ' + VOL_MULT + '배' : '';
     var ch = changeOf(sel), chEl = q('[data-change]');
     chEl.textContent = p ? (c.real ? '이 화면 연 뒤로 ' : '1시간 전보다 ') + pctText(ch) : '';
     chEl.className = 'btc-change ' + (ch > 0 ? 'up' : ch < 0 ? 'down' : '');

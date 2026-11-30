@@ -114,7 +114,9 @@ function scenario(id, n, kind) {
   open('BTC', 2, 200000);
   check('비트코인 2배 열기', CC().pos('BTC') && CC().pos('BTC').lev === 2);
   CC().setBtcUsd(110000);
-  check('비트코인 +10% → 2배 포지션 +20%', Math.abs((Number(q('#g-coins [data-pos-val]').textContent.replace(/,/g, '')) - 200000) / 200000 - 0.2) < 0.002);
+  // 비트코인은 처음 본 실제 가격(10만 달러) 대비 변동이 5배로 보인다: +10% → 가격 ×1.1^5, 2배 포지션은 그 변화의 2배
+  const want = 2 * (Math.pow(1.1, 5) - 1);
+  check('비트코인 실제 +10% → 보이는 가격 ×1.61 → 2배 포지션 +' + (want * 100).toFixed(0) + '%', Math.abs((Number(q('#g-coins [data-pos-val]').textContent.replace(/,/g, '')) - 200000) / 200000 - want) < 0.005);
   CC().setBtcUsd(40000);
   check('비트코인 -60% → 청산', CC().pos('BTC') === null);
 

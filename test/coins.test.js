@@ -108,6 +108,7 @@ const CC = () => w.CasinoCoins;
   check('비트코인 30만 매수', CC().state('BTC').sats === gotB);
   CC().setBtcUsd(110000);
   check('비트코인 가격 상승 → 이익', q('#g-coins [data-pl]').classList.contains('up'));
+  check('비트코인 변동 5배: 실제 +10% → 가격 ×1.1^5', q('#g-coins [data-coin=BTC] [data-p]').textContent === Math.round(100000 * Math.pow(1.1, 5) * 1400).toLocaleString('ko-KR'));
 
   // ---- 올인 매수 + 저장, 리셋 버튼은 없음 ----
   q('#g-coins [data-p="100"]').click(); q('#g-coins [data-go]').click();
