@@ -11,13 +11,13 @@ let fails = 0; const check = (n, c) => { console.log(c ? 'OK  ' : 'FAIL', n); if
   check('노동 탭 보임', !q('#g-work').hidden && q('#tabs [data-tab=work]').classList.contains('on'));
   const start = bal(); check('시작 잔액 1,000,000', start === 1000000);
 
-  // 전단지: 20번 누르고 그만두기 → 80,000
+  // 전단지: 20번 누르고 그만두기 → 100,000
   q('[data-job=flyer]').click();
   check('일하는 화면으로 전환', !q('[data-stage]').hidden && q('[data-list]').hidden);
   for (let i = 0; i < 20; i++) q('[data-tap]').click();
   q('[data-quit]').click();
-  check('전단지 20장 → +80,000', bal() === start + 80000);
-  check('결과 메시지', /80,000/.test(q('[data-result]').textContent));
+  check('전단지 20장 → +100,000', bal() === start + 100000);
+  check('결과 메시지', /100,000/.test(q('[data-result]').textContent));
 
   // 한 번에 한 일만
   q('[data-job=flyer]').click(); q('[data-job=sort]').click();
@@ -37,7 +37,7 @@ let fails = 0; const check = (n, c) => { console.log(c ? 'OK  ' : 'FAIL', n); if
   await sleep(700);
   check('잠깐 뒤 풀림', !q('[data-d="0"]').disabled);
   q('[data-quit]').click();
-  check('택배 3개 → +75,000', bal() === before + 75000);
+  check('택배 3개 → +120,000', bal() === before + 120000);
 
   // 청소: 중간에 그만두면 0
   const b2 = bal(); q('[data-job=clean]').click(); q('[data-quit]').click();
@@ -46,13 +46,13 @@ let fails = 0; const check = (n, c) => { console.log(c ? 'OK  ' : 'FAIL', n); if
   // 전단지 끝까지(10초): 자동 종료 + 지급
   const b3 = bal(); q('[data-job=flyer]').click(); for (let i = 0; i < 50; i++) q('[data-tap]').click();
   await sleep(10500);
-  check('전단지 10초 자동 종료 → +200,000', bal() === b3 + 200000 && !q('[data-list]').hidden);
+  check('전단지 10초 자동 종료 → +250,000', bal() === b3 + 250000 && !q('[data-list]').hidden);
 
   // 청소 끝까지(20초)
   const b4 = bal(); q('[data-job=clean]').click();
   await sleep(20500);
-  check('청소 20초 → +150,000', bal() === b4 + 150000);
-  check('총 번 돈 표시', q('[data-earned]').textContent === (80000 + 75000 + 200000 + 150000).toLocaleString('ko-KR'));
+  check('청소 20초 → +400,000', bal() === b4 + 400000);
+  check('총 번 돈 표시', q('[data-earned]').textContent === (100000 + 120000 + 250000 + 400000).toLocaleString('ko-KR'));
   check('페이지 오류 없음', !errs.length); if (errs.length) console.log(errs);
   process.exit(fails ? 1 : 0);
 })();
