@@ -48,7 +48,7 @@ button.ghost { background: transparent; color: var(--muted); min-height: 36px; p
 .tabs button.on { color: var(--fg); border-bottom-color: var(--brass); font-weight: 700; }
 
 /* 공통 판 */
-.felt { background: radial-gradient(ellipse at 50% 30%, var(--felt), var(--felt-2)); border: 1px solid var(--line); border-radius: 14px; padding: 18px 14px; display: flex; flex-direction: column; gap: 14px; }
+.felt { position: relative; background: radial-gradient(ellipse at 50% 30%, var(--felt), var(--felt-2)); border: 1px solid var(--line); border-radius: 14px; padding: 18px 14px; display: flex; flex-direction: column; gap: 14px; }
 .panel { margin-top: 12px; padding: 14px; background: var(--bg-2); border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; gap: 12px; }
 .msg { text-align: center; min-height: 1.6em; font-weight: 500; color: var(--fg); overflow-wrap: anywhere; }
 .msg.win { color: var(--win); }
@@ -363,3 +363,22 @@ html.locked header.top, html.locked nav.tabs, html.locked main, html.locked .how
 .hand.stud .card.dn { outline: 2px solid var(--brass); outline-offset: -2px; }
 .hand.stud .card.back.dn { outline: none; }
 .dbtn.boss { width: auto; height: 18px; border-radius: 9px; padding: 0 6px; }
+
+/* 온라인: 행동(체크/콜/레이즈/올인/폴드)을 판 한가운데 크게 */
+.act-banner { position: absolute; left: 50%; top: 50%; z-index: 20; transform: translate(-50%, -50%) scale(.6); opacity: 0; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 14px 34px; border-radius: 16px; text-align: center;
+  background: rgba(10, 14, 12, .88); border: 2px solid var(--act, var(--brass)); box-shadow: 0 8px 30px rgba(0, 0, 0, .55); max-width: 92%; }
+.act-banner.show { animation: act-pop 1.8s ease both; }
+.act-who { font-size: 15px; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.act-word { font: 800 40px/1.1 var(--f-disp); color: var(--act, var(--brass)); letter-spacing: .02em; }
+.act-amt { font: 800 28px/1.1 var(--f-disp); color: var(--fg); font-variant-numeric: tabular-nums; }
+.act-check { --act: #7fd6a0; } .act-call { --act: #6cb6ff; } .act-raise { --act: #ffb54a; } .act-allin { --act: #ff5d5d; } .act-fold { --act: #9aa3a0; }
+.act-allin .act-word { font-size: 48px; }
+@keyframes act-pop {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.6); }
+  10% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+  18% { transform: translate(-50%, -50%) scale(1); }
+  80% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -52%) scale(.96); }
+}
+@media (prefers-reduced-motion: reduce) { .act-banner.show { animation: none; opacity: 1; transform: translate(-50%, -50%); } }

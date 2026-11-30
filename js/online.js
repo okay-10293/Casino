@@ -289,6 +289,7 @@
     C.setTable(0);
     if (refund !== false) C.toast(stack > 0 ? C.fmt(stack) + ' 칩을 지갑으로 가져왔어' : '방에서 나왔어');
     engine = null; snap = null; myHand = []; myHandNo = 0; ctrlKey = '';
+    lastActSeq = null; if (actBanner) actBanner.classList.remove('show');
     lobbyEl.hidden = false; tableEl.hidden = true; busy = false; setStatus('');
     await lobbyClose();                       // 방장이었다면 방 광고도 내린다
     if (curTab === 'online') lobbyOpen();
@@ -405,9 +406,34 @@
     return d;
   }
 
+  /* ---------- 상대(및 내) 행동을 화면 가운데 크게 띄움 ---------- */
+  var actBanner = null, actHideTimer = null, lastActSeq = null;
+  function showAct() {
+    if (!snap || snap.actSeq == null) return;
+    if (lastActSeq === null) { lastActSeq = snap.actSeq; return; }      // 처음 들어왔을 땐 옛 행동을 띄우지 않음
+    if (snap.actSeq === lastActSeq) return;
+    lastActSeq = snap.actSeq;
+    var a = snap.lastAct; if (!a) return;
+    if (!actBanner) {
+      actBanner = document.createElement('div'); actBanner.className = 'act-banner'; actBanner.setAttribute('aria-live', 'polite');
+      feltEl.appendChild(actBanner);
+    }
+    actBanner.className = 'act-banner act-' + a.kind;
+    actBanner.innerHTML = '';
+    var who = document.createElement('span'); who.className = 'act-who'; who.textContent = a.name;
+    var word = document.createElement('b'); word.className = 'act-word'; word.textContent = a.word;
+    actBanner.appendChild(who); actBanner.appendChild(word);
+    if (a.amount) { var amt = document.createElement('span'); amt.className = 'act-amt'; amt.textContent = C.fmt(a.amount); actBanner.appendChild(amt); }
+    void actBanner.offsetWidth;                    // 애니메이션 다시 시작
+    actBanner.classList.add('show');
+    clearTimeout(actHideTimer);
+    actHideTimer = setTimeout(function () { if (actBanner) actBanner.classList.remove('show'); }, 1800);
+  }
+
   var myCombo = '';
   function render() {
     if (!snap || tableEl.hidden) return;
+    showAct();
     feltEl.classList.toggle('stud-felt', snap.game === 'stud');
     boardEl.hidden = snap.game === 'stud';                // 7포커에는 가운데 공용 카드가 없다
     if (snap.game === 'blackjack') return renderBJ();

@@ -18,13 +18,16 @@
 
     function pot() { return seats.reduce(function (s, p) { return s + p.total; }, 0); }
     function canAct(p) { return !p.folded && !p.allin; }
+    // 화면 가운데 큰 글씨로 띄울 마지막 행동 (actSeq가 바뀔 때마다 새 행동)
+    var actSeq = 0, lastAct = null;
+    function announce(p, kind, word, amount) { actSeq++; lastAct = { name: p.name, kind: kind, word: word, amount: amount || 0 }; }
     function say(t) { logs.push(t); if (logs.length > 8) logs.shift(); }
     function find(id) { for (var i = 0; i < seats.length; i++) if (seats[i].id === id) return seats[i]; return null; }
 
     function snapshot() {
       return {
         phase: phase, handNo: handNo, board: board.slice(), pot: pot(), currentBet: currentBet, minRaise: minRaise,
-        toAct: toAct, deadline: deadline, msg: msg, logs: logs.slice(), dealer: dealerSeat ? dealerSeat.id : null,
+        toAct: toAct, deadline: deadline, msg: msg, logs: logs.slice(), actSeq: actSeq, lastAct: lastAct, dealer: dealerSeat ? dealerSeat.id : null,
         sb: SB, bb: BB, game: 'holdem',
         seats: seats.map(function (s) {
           return {
@@ -117,17 +120,19 @@
         pending.delete(p);
         var a = await getAction(p);
         var prev = currentBet;
-        if (a.type === 'fold') { p.folded = true; say(p.name + ' 폴드'); }
+        if (a.type === 'fold') { p.folded = true; say(p.name + ' 폴드'); announce(p, 'fold', '폴드'); }
         else if (a.type === 'call') {
           var paid = post(p, currentBet - p.bet);
           say(p.name + (paid === 0 ? ' 체크' : ' 콜 ' + paid + (p.allin ? ' (올인)' : '')));
+          if (paid === 0) announce(p, 'check', '체크'); else announce(p, p.allin ? 'allin' : 'call', p.allin ? '올인' : '콜', paid);
         } else {
           post(p, Math.min(a.to, p.bet + p.stack) - p.bet);
           if (p.bet > prev) {
             minRaise = Math.max(minRaise, p.bet - prev); currentBet = p.bet;
             pending = new Set(hand.filter(function (x) { return canAct(x) && x !== p; }));
             say(p.name + (prev === 0 ? ' 베팅 ' : ' 레이즈 ') + p.bet + (p.allin ? ' (올인)' : ''));
-          } else say(p.name + ' 콜 (올인)');
+            announce(p, p.allin ? 'allin' : 'raise', p.allin ? '올인' : (prev === 0 ? '베팅' : '레이즈'), p.bet);
+          } else { say(p.name + ' 콜 (올인)'); announce(p, 'allin', '올인', p.bet); }
         }
         emit();
         i = (i + 1) % n;

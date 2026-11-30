@@ -42,6 +42,9 @@
 
     function pot() { return seats.reduce(function (s, p) { return s + p.total; }, 0); }
     function canAct(p) { return !p.folded && !p.allin; }
+    // 화면 가운데 큰 글씨로 띄울 마지막 행동 (actSeq가 바뀔 때마다 새 행동)
+    var actSeq = 0, lastAct = null;
+    function announce(p, kind, word, amount) { actSeq++; lastAct = { name: p.name, kind: kind, word: word, amount: amount || 0 }; }
     function say(t) { logs.push(t); if (logs.length > 8) logs.shift(); }
     function find(id) { for (var i = 0; i < seats.length; i++) if (seats[i].id === id) return seats[i]; return null; }
     // 이 사람이 이번에 걸 수 있는 가장 큰 "총 베팅액" (팟 리밋, 칩이 모자라면 올인까지)
@@ -51,7 +54,7 @@
       return {
         game: 'stud', phase: phase, handNo: handNo, street: street, streetName: STREET_NAMES[street] || '',
         pot: pot(), currentBet: currentBet, minRaise: minRaise, toAct: toAct, deadline: deadline,
-        boss: boss ? boss.id : null, ante: ANTE, minBet: MINBET, msg: msg, logs: logs.slice(),
+        boss: boss ? boss.id : null, ante: ANTE, minBet: MINBET, msg: msg, logs: logs.slice(), actSeq: actSeq, lastAct: lastAct,
         seats: seats.map(function (s) {
           return {
             id: s.id, name: s.name, stack: s.stack, bet: s.bet, folded: s.folded, allin: s.allin,
@@ -153,17 +156,19 @@
         pending.delete(p);
         var a = await getAction(p);
         var prev = currentBet;
-        if (a.type === 'fold') { p.folded = true; say(p.name + ' 다이'); }
+        if (a.type === 'fold') { p.folded = true; say(p.name + ' 다이'); announce(p, 'fold', '다이'); }
         else if (a.type === 'call') {
           var paid = post(p, currentBet - p.bet);
           say(p.name + (paid === 0 ? ' 체크' : ' 콜 ' + paid + (p.allin ? ' (올인)' : '')));
+          if (paid === 0) announce(p, 'check', '체크'); else announce(p, p.allin ? 'allin' : 'call', p.allin ? '올인' : '콜', paid);
         } else {
           post(p, Math.min(a.to, p.bet + p.stack) - p.bet);
           if (p.bet > prev) {
             minRaise = Math.max(minRaise, p.bet - prev); currentBet = p.bet;
             pending = new Set(hand.filter(function (x) { return canAct(x) && x !== p; }));
             say(p.name + (prev === 0 ? (p.bet <= MINBET ? ' 삥 ' : ' 베팅 ') : ' 레이즈 ') + p.bet + (p.allin ? ' (올인)' : ''));   // 삥은 최소 베팅일 때만
-          } else say(p.name + ' 콜 (올인)');
+            announce(p, p.allin ? 'allin' : 'raise', p.allin ? '올인' : (prev === 0 ? (p.bet <= MINBET ? '삥' : '베팅') : '레이즈'), p.bet);
+          } else { say(p.name + ' 콜 (올인)'); announce(p, 'allin', '올인', p.bet); }
         }
         emit();
         i = (i + 1) % n;
