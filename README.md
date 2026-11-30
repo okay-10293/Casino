@@ -9,7 +9,8 @@
 ## 게임
 - 블랙잭: 블랙잭 3:2, 딜러 17 스탠드, 더블
 - 홀덤 (봇): 봇 3명, 블라인드 10/20, 노리밋, 사이드팟
-- **친구랑 같이 (온라인)**: 대기실에서 열린 방 목록을 보고 바로 입장하거나(방 제목·게임·인원·진행 여부 표시), 방 코드로 친구 2~6명이 같이 함. 방을 만들 때 **텍사스 홀덤**이나 **블랙잭(딜러 vs 친구들)** 선택. 초대 링크(`?room=코드`) 지원
+- **7포커 (혼자 / 온라인)**: 카드 7장 중 베스트 5장(홀덤과 같은 족보). 처음 3장(비공개 2+공개 1) → 공개 1장씩 3번 → 마지막 7번째는 비공개, 카드를 받을 때마다 베팅(총 5번), 시작 때 모두 앤티. 공개 카드가 제일 센 사람(보스, 동점은 ♠>◆>♥>♣)이 매 라운드 먼저 베팅. 삥/따당/쿼터/하프/풀 버튼, 한 번에 팟 이상은 못 걺(팟 리밋), 올인·사이드팟 지원. 혼자 하는 쪽은 봇 3명, 온라인은 친구 2~6명
+- **친구랑 같이 (온라인)**: 대기실에서 열린 방 목록을 보고 바로 입장하거나(방 제목·게임·인원·진행 여부 표시), 방 코드로 친구 2~6명이 같이 함. 방을 만들 때 **텍사스 홀덤**, **7포커**, **블랙잭(딜러 vs 친구들)** 선택. 초대 링크(`?room=코드`) 지원
 - 룰렛: 유러피안(0 하나), 숫자/색/홀짝/더즌 베팅
 - 슬롯: 릴 3개, 환수율 약 85%, 베팅 100만 고정. 키보드: **스페이스 = 스핀**. 돈이 100만보다 적으면 "돈이 부족해요"
 - 룰렛·슬롯은 도는 중에 버튼(건너뛰기)을 누르거나, "스핀 연출 건너뛰기"를 켜 두면 결과가 바로 나와 (설정 저장)
@@ -38,12 +39,18 @@ npx serve .
 node test/poker-eval.test.js     # 족보 판정
 node test/online-engine.test.js  # 엔진 시뮬레이션 (칩 보존)
 node test/account.test.js        # 로그인 잠금, 회원가입/로그인, 저장/복원, 로그아웃 (jsdom)
+node test/online-stud.test.js    # 7포커 엔진: 칩 보존, 비공개 카드 유출 없음, 보스 순서, 팟 리밋, 정해진 카드로 승패/사이드팟
+node test/stud-bot.test.js       # 7포커 봇: 패 세기 순서, 봇끼리 200판
 node test/smoke.js               # 혼자 하는 4게임 UI
 node test/online-smoke.js        # 가짜 Realtime으로 3인 온라인 UI
+# 7포커도 실제 브라우저로: GAME=stud node test/online-smoke.js (홀덤이 기본)
 node test/online-blackjack.test.js     # 온라인 블랙잭 엔진 (정산 규칙, 무작위 150판)
 node test/online-blackjack-ui.test.js  # 온라인 블랙잭 화면 + 패치노트 (npm i --no-save jsdom)
 # 아래 둘은 jsdom이 필요해: npm i --no-save jsdom
 node test/online-hands.test.js   # 온라인에서 손님도 핸드마다 자기 패가 보이는지
+node test/stud.test.js           # 7포커(혼자) 화면: 봇과 3판, 카드 공개/비공개, 지갑 정산
+node test/online-stud-ui.test.js     # 온라인 7포커 3명 화면: 남의 비공개 카드 안 보임, 쇼다운 공개, 칩 보존
+node test/online-stud-hands.test.js  # 온라인 7포커: 비공개 카드 메시지가 유실돼도 다시 받아오는지
 node test/coins.test.js          # 코인 시세 결정성, 매수/매도/손익
 node test/leverage.test.js       # 레버리지 2/3배 손익, 청산, 접속 안 한 동안 경로 판정, 저장
 node test/work.test.js           # 노동 탭 (약 35초)
@@ -56,7 +63,8 @@ node test/ui.test.js             # 터치 사용성(선택 버튼, 키보드, �
 - `js/core.js` 지갑(localStorage), 난수(crypto), 카드, 베팅바
 - `js/poker-eval.js` 7장 중 베스트 5장 평가
 - `js/{blackjack,roulette,slots,holdem}.js` 혼자 하는 게임
-- `js/online-engine.js` 온라인 홀덤 엔진, `js/online-blackjack.js` 온라인 블랙잭 엔진, `js/online.js` 온라인 화면/통신
+- `js/online-engine.js` 온라인 홀덤 엔진, `js/online-blackjack.js` 온라인 블랙잭 엔진, `js/online-stud.js` 7포커 엔진(온라인과 혼자 하기가 같이 씀), `js/online.js` 온라인 화면/통신
+- `js/stud.js` 7포커(혼자), `js/stud-bot.js` 7포커 봇, `js/stud-ui.js` 7포커 화면 도우미(좌석/베팅 버튼/도움말, 온라인과 혼자 하기 공용)
 - `js/patchnotes.js` 패치노트 (새 내용은 `NOTES` 맨 위에 추가하면 처음 한 번 자동으로 뜸)
 - `js/coins.js` 코인 모의 투자 (비트코인 실시간 + 가상 코인)
 - `js/work.js` 노동 (일해서 게임머니 벌기)

@@ -202,7 +202,7 @@
     ['원페어', '같은 숫자 2장', [[10, 0], [10, 3], [14, 2], [8, 1], [3, 0]]],
     ['하이카드', '아무 조합도 없을 때. 제일 높은 카드로 겨뤄', [[14, 0], [12, 1], [9, 3], [6, 2], [2, 0]]]
   ];
-  function handTable() {
+  function handTable(note) {   // note: 표 아래 설명 (홀덤/7포커가 다르다)
     var d = document.createElement('details'); d.className = 'help rank-help'; d.open = true;
     var sm = document.createElement('summary'); sm.textContent = '족보 (센 순서)'; d.appendChild(sm);
     var t = document.createElement('table'); t.className = 'rank-table';
@@ -222,7 +222,7 @@
     });
     t.appendChild(tb); d.appendChild(t);
     var p = document.createElement('p'); p.className = 'rule';
-    p.textContent = '내 카드 2장 + 공용 카드 5장, 모두 7장 중 가장 센 5장으로 겨뤄. 같은 족보면 숫자가 높은 쪽이 이겨.';
+    p.textContent = note || '내 카드 2장 + 공용 카드 5장, 모두 7장 중 가장 센 5장으로 겨뤄. 같은 족보면 숫자가 높은 쪽이 이겨.';
     d.appendChild(p);
     return d;
   }
@@ -243,7 +243,7 @@
   }
 
   /* ---------- 시작/탭 ---------- */
-  var games = ['blackjack', 'holdem', 'roulette', 'slots', 'coins', 'online', 'work', 'ranking'];
+  var games = ['blackjack', 'holdem', 'stud', 'roulette', 'slots', 'coins', 'online', 'work', 'ranking'];
   function show(tab) {
     if (tab === 'bitcoin') tab = 'coins';   // 예전 주소(#bitcoin)
     if (games.indexOf(tab) < 0) tab = 'blackjack';

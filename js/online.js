@@ -1,5 +1,5 @@
-/* 온라인(친구랑 같이): Supabase Realtime(브로드캐스트+프레즌스)로 방을 만든다. 게임은 홀덤 또는 블랙잭.
-   방장 브라우저가 게임 진행을 맡고(online-engine.js / online-blackjack.js), 다른 사람은 행동만 보내고 상태를 받아 그린다. */
+/* 온라인(친구랑 같이): Supabase Realtime(브로드캐스트+프레즌스)로 방을 만든다. 게임은 홀덤, 7포커, 블랙잭.
+   방장 브라우저가 게임 진행을 맡고(online-engine.js / online-stud.js / online-blackjack.js), 다른 사람은 행동만 보내고 상태를 받아 그린다. */
 (function () {
   'use strict';
   var C = Casino;
@@ -10,7 +10,7 @@
   root.innerHTML =
     '<div data-lobby class="lobby panel">' +
     '<h2>친구랑 같이 하기 <small class="who" data-who></small></h2>' +
-    '<p>친구들이랑 같이 하는 방이야. 홀덤이나 블랙잭을 2~6명이 할 수 있어. 열린 방에서 <b>입장</b>을 누르거나, 게임을 골라 직접 방을 만들어봐.</p>' +
+    '<p>친구들이랑 같이 하는 방이야. 홀덤, 7포커, 블랙잭을 2~6명이 할 수 있어. 열린 방에서 <b>입장</b>을 누르거나, 게임을 골라 직접 방을 만들어봐.</p>' +
     '<div class="field"><span>바이인 (전 재산의 80%까지)</span><div data-buyin></div></div>' +
     '<div class="rooms" data-rooms></div>' +
     '<div class="field"><span>만들 방의 게임</span><div data-game-slot></div></div>' +
@@ -29,11 +29,12 @@
     '<div class="panel hctrl" data-ctrl></div>' +
     '<ul class="log" data-log></ul><div data-ranks></div></div>';
 
-  var gameSeg = C.segmented([{ value: 'holdem', label: '텍사스 홀덤' }, { value: 'blackjack', label: '블랙잭' }], 'holdem');
+  var gameSeg = C.segmented([{ value: 'holdem', label: '텍사스 홀덤' }, { value: 'stud', label: '7포커' }, { value: 'blackjack', label: '블랙잭' }], 'holdem');
   gameSeg.id = 'on-game';
   root.querySelector('[data-game-slot]').appendChild(gameSeg);
   var q = function (s) { return root.querySelector(s); };
   q('[data-help]').appendChild(C.holdemHelp());
+  q('[data-help]').appendChild(StudUI.help());
   q('[data-help]').appendChild(bjHelp());
   q('[data-ranks]').appendChild(C.handTable());
   var buyinPick = C.buyinPicker();
@@ -54,7 +55,8 @@
   var snap = null, myHand = [], myHandNo = 0, localDeadline = 0, hostKey = null, busy = false;
   var sendTimer = null, pendingState = null, ctrlKey = '', clock = null;
   var roomGame = 'holdem', hostGame = null, bjBet = 0, lastBjBet = 0;
-  var GAME_NAMES = { holdem: '텍사스 홀덤', blackjack: '블랙잭' };
+  var GAME_NAMES = { holdem: '텍사스 홀덤', stud: '7포커', blackjack: '블랙잭' };
+  var feltEl = q('.felt');
   function bjMin() { return 100 * C.scale; }      // 혼자 하는 블랙잭과 같은 최소 베팅
 
   function bjHelp() {
@@ -77,7 +79,7 @@
   function hostFromPresence() {
     var st = channel.presenceState(), found = null;
     Object.keys(st).forEach(function (k) {
-      (st[k] || []).forEach(function (m) { if (m && m.host) { found = k; hostGame = m.game === 'blackjack' ? 'blackjack' : 'holdem'; } });
+      (st[k] || []).forEach(function (m) { if (m && m.host) { found = k; hostGame = (m.game === 'blackjack' || m.game === 'stud') ? m.game : 'holdem'; } });
     });
     return found;
   }
@@ -175,7 +177,7 @@
       var info = document.createElement('div'); info.className = 'rinfo';
       var t = document.createElement('b'); t.textContent = String(m.title || '').slice(0, 14) || '이름 없는 방';
       var sub = document.createElement('small');
-      ['방장 ' + String(m.name || '').slice(0, 10), m.game === 'blackjack' ? '블랙잭' : '홀덤', '코드 ' + m.room, n + '/' + max + '명', m.live ? '게임 중' : '대기 중']
+      ['방장 ' + String(m.name || '').slice(0, 10), m.game === 'blackjack' ? '블랙잭' : m.game === 'stud' ? '7포커' : '홀덤', '코드 ' + m.room, n + '/' + max + '명', m.live ? '게임 중' : '대기 중']
         .forEach(function (part, i) {                      // 조각 단위로만 줄바꿈 ("1/6\n명" 방지)
           if (i) sub.appendChild(document.createTextNode(' · '));
           var sp = document.createElement('span'); sp.textContent = part; sub.appendChild(sp);
@@ -203,7 +205,7 @@
 
   async function createRoom() {
     if (busy) return;
-    roomGame = gameSel.value === 'blackjack' ? 'blackjack' : 'holdem';
+    roomGame = (gameSel.value === 'blackjack' || gameSel.value === 'stud') ? gameSel.value : 'holdem';
     var buyin = readBuyin(roomGame); if (!buyin) return;
     busy = true; setStatus('방을 만드는 중…'); prepareMe();
     var result = 'error';
@@ -214,14 +216,15 @@
     if (result !== 'ok') { busy = false; return setStatus('방을 만들지 못했어. 잠시 뒤 다시 해봐.'); }
     role = 'host';
     roomTitle = (titleInput.value || '').trim().slice(0, 14) || (me.name + '의 방');
-    engine = (roomGame === 'blackjack' ? OnlineBlackjack : OnlineEngine).createEngine({
+    var engineOpt = {
       shuffled: C.Cards.shuffled,
-      minBet: bjMin(),
       onState: function (s) { onEngineState(s); },
       onPrivate: function (id, cards, no) {
         if (id === me.id) { myHand = cards; myHandNo = no; render(); } else send({ t: 'hand', to: id, cards: cards, no: no });
       }
-    });
+    };
+    if (roomGame === 'blackjack') engineOpt.minBet = bjMin();          // 블랙잭만 최소 베팅이 따로 있다 (7포커의 삥은 엔진 기본값)
+    engine = (roomGame === 'blackjack' ? OnlineBlackjack : roomGame === 'stud' ? OnlineStud : OnlineEngine).createEngine(engineOpt);
     C.add(-buyin); C.setTable(buyin);
     lobbyOpen();
     engine.addPlayer(me.id, me.name, buyin);
@@ -260,7 +263,9 @@
     q('[data-code]').textContent = code;
     q('[data-gamename]').textContent = GAME_NAMES[roomGame];
     q('[data-potlabel]').textContent = roomGame === 'blackjack' ? '딜러' : '팟';
-    q('[data-ranks]').hidden = roomGame === 'blackjack';
+    var ranksEl = q('[data-ranks]');
+    ranksEl.innerHTML = ''; ranksEl.appendChild(C.handTable(roomGame === 'stud' ? StudUI.NOTE : undefined));   // 족보 아래 설명이 게임마다 다르다
+    ranksEl.hidden = roomGame === 'blackjack';
     bjBet = 0; ctrlKey = '';
     clearInterval(clock); clock = setInterval(tick, 500);
     if (role === 'guest') { lobbyClose(); send({ t: 'hello', id: me.id }); }
@@ -303,12 +308,10 @@
         pushState(true);
       } else if (m.t === 'hello') {
         pushState(true);
-        var seat = engine._seats().filter(function (s) { return s.id === m.id; })[0];
-        if (roomGame === 'holdem' && seat && seat.hand.length && !seat.folded) send({ t: 'hand', to: m.id, cards: seat.hand, no: engine.snapshot().handNo });
+        sendHandTo(m.id);
       } else if (m.t === 'needhand') {
         // 손님이 이번 핸드 패를 못 받았다고 다시 요청 (브로드캐스트는 유실될 수 있다)
-        var ns = engine._seats().filter(function (s) { return s.id === m.id; })[0];
-        if (roomGame === 'holdem' && ns && ns.hand.length && !ns.folded) send({ t: 'hand', to: m.id, cards: ns.hand, no: engine.snapshot().handNo });
+        sendHandTo(m.id);
       } else if (m.t === 'action') {
         engine.action(String(m.id), m.a);
       } else if (m.t === 'leave') {
@@ -334,6 +337,14 @@
         hostGone();
       }
     }
+  }
+
+  // 방장이 손님에게 그 사람의 비공개 카드를 (다시) 보낸다
+  function sendHandTo(id) {
+    var seat = engine._seats().filter(function (s) { return s.id === id; })[0];
+    if (!seat) return;
+    if (roomGame === 'holdem' && seat.hand.length && !seat.folded) send({ t: 'hand', to: id, cards: seat.hand, no: engine.snapshot().handNo });
+    else if (roomGame === 'stud') { var pv = engine.privateFor(id); if (pv) send({ t: 'hand', to: id, cards: pv.cards, no: pv.no }); }
   }
 
   /* 상태 전파 (너무 자주 보내지 않게 합친다) */
@@ -397,7 +408,10 @@
   var myCombo = '';
   function render() {
     if (!snap || tableEl.hidden) return;
+    feltEl.classList.toggle('stud-felt', snap.game === 'stud');
+    boardEl.hidden = snap.game === 'stud';                // 7포커에는 가운데 공용 카드가 없다
     if (snap.game === 'blackjack') return renderBJ();
+    if (snap.game === 'stud') return renderStud();
     var ms = snap.seats.filter(function (x) { return x.id === me.id; })[0];
     myCombo = (ms && ms.inHand && !ms.folded && myHand.length === 2 && myHandNo === snap.handNo) ? C.handName(myHand.concat(snap.board)) : '';
     C.markRank(myCombo);
@@ -416,6 +430,57 @@
     snap.logs.slice().reverse().forEach(function (t) { var li = document.createElement('li'); li.textContent = t; logEl.appendChild(li); });
     renderControls(mine);
     tick();
+  }
+
+  /* ---------- 7포커 화면 ---------- */
+  function renderStud() {
+    topEl.innerHTML = ''; meEl.innerHTML = '';
+    var mine = null, down = myHandNo === snap.handNo ? myHand : null;
+    snap.seats.forEach(function (s) {
+      var isMe = s.id === me.id;
+      if (isMe) mine = s;
+      (isMe ? meEl : topEl).appendChild(StudUI.seatEl(s, { snap: snap, isMe: isMe, myDown: down, timer: true }));
+    });
+    myCombo = (mine && mine.inHand && !mine.folded && snap.phase !== 'waiting') ? StudUI.comboName((down || []).concat(mine.up)) : '';
+    C.markRank(myCombo);
+    potEl.textContent = C.fmt(snap.pot);
+    msgEl.textContent = snap.msg;
+    logEl.innerHTML = '';
+    snap.logs.slice().reverse().forEach(function (t) { var li = document.createElement('li'); li.textContent = t; logEl.appendChild(li); });
+    renderStudControls(mine);
+    tick();
+  }
+  function renderStudControls(mine) {
+    if (!mine) { ctrlEl.innerHTML = ''; return; }
+    var busted = mine.stack === 0 && !(snap.phase === 'hand' && mine.inHand);
+    var key = [snap.handNo, snap.phase, snap.street, snap.toAct, snap.currentBet, snap.pot, mine.stack, busted].join('|');
+    if (key === ctrlKey) return;
+    ctrlKey = key; ctrlEl.innerHTML = ''; ctrlEl.onclick = null;
+    if (snap.toAct === me.id) return StudUI.betControls(ctrlEl, snap, mine, act);
+    var info = document.createElement('p'); info.className = 'rule';
+    info.textContent = busted ? '칩이 다 떨어졌어. 리바이하면 다음 판부터 다시 참여해.'
+      : snap.phase === 'waiting' ? '친구를 기다리는 중이야. 코드 ' + code + ' 를 알려줘.'
+      : snap.phase === 'between' ? '곧 다음 판이 시작돼.'
+      : (snap.toAct ? '다른 사람 차례야.' : '진행 중…');
+    ctrlEl.appendChild(info);
+    var row = document.createElement('div'); row.className = 'actions';
+    if (busted) {
+      [0.2, 0.5, 0.8].map(function (f) { return Math.floor(C.money() * f); })
+        .filter(function (v, i, a) { return v >= C.minBuyin() && a.indexOf(v) === i; }).forEach(function (v) {
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'primary';
+        b.textContent = C.fmt(v) + ' 리바이'; b.disabled = v > C.maxBuyin();
+        b.addEventListener('click', function () {
+          if (role === 'host') { var r = engine.rebuy(me.id, v); if (r.ok) C.add(-v); else C.toast(r.reason); }
+          else send({ t: 'rebuy', id: me.id, amount: v });
+        });
+        row.appendChild(b);
+      });
+    }
+    var lv = document.createElement('button'); lv.type = 'button';
+    lv.textContent = role === 'host' ? '방 닫고 나가기' : '나가기 (' + C.fmt(mine.stack) + ')';
+    lv.addEventListener('click', function () { leaveRoom(true); });
+    row.appendChild(lv);
+    ctrlEl.appendChild(row);
   }
 
   /* ---------- 블랙잭 화면 ---------- */
@@ -537,7 +602,7 @@
     // 손님: 이번 핸드 내 패가 아직 없으면 방장에게 다시 달라고 한다 (1초마다)
     if (role === 'guest' && snap && snap.phase === 'hand' && Date.now() - lastNeedHand > 1000) {
       var me2 = snap.seats.filter(function (x) { return x.id === me.id; })[0];
-      if (me2 && me2.inHand && !me2.folded && (myHandNo !== snap.handNo || !myHand.length)) {
+      if (me2 && me2.inHand && !me2.folded && (myHandNo !== snap.handNo || !myHand.length || (snap.game === 'stud' && myHand.length < me2.downCount))) {
         lastNeedHand = Date.now(); send({ t: 'needhand', id: me.id });
       }
     }

@@ -7,6 +7,7 @@ const srv = http.createServer((req, res) => {
   const u = req.url.split('?')[0]; const f = path.join(root, u === '/' ? 'index.html' : u);
   fs.readFile(f, (e, d) => { if (e) { res.writeHead(404); res.end(); } else { res.writeHead(200, { 'content-type': types[path.extname(f)] || 'text/plain' }); res.end(d); } });
 });
+const GAME = process.env.GAME || 'holdem';   // GAME=stud node test/online-smoke.js 로 7포커도 실제 브라우저로 돌려볼 수 있다
 (async () => {
   await new Promise(r => srv.listen(0, r));
   const url = 'http://127.0.0.1:' + srv.address().port + '/';
@@ -35,9 +36,12 @@ const srv = http.createServer((req, res) => {
   const [host, g1, g2] = pages;
   console.log('시작 합계', await Promise.all(pages.map(p => p.total())));
 
+  if (GAME !== 'holdem') await host.click('#on-game [data-v=' + GAME + ']');
   await host.click('#g-online [data-create]'); await host.waitForSelector('#g-online [data-code]:not(:empty)');
+  console.log('게임', GAME);
   const code = await host.textContent('#g-online [data-code]'); console.log('방 코드', code);
   for (const g of [g1, g2]) {
+    await g.evaluate(() => { const d = document.querySelector('#on-code').closest('details'); if (d) d.open = true; });   // "코드로 입장하기"는 접혀 있다
     await g.fill('#on-code', code); await g.click('#g-online [data-join]');
     await g.waitForSelector('#g-online [data-table]:not([hidden])', { timeout: 15000 });
   }

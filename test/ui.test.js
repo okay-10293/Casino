@@ -12,13 +12,16 @@ const css = fs.readFileSync(path.join(root, 'css/style.css'), 'utf8');
   await sleep(100);
   // 게임 고르기: select 대신 선택 버튼. 기존처럼 .value 로 읽고 쓸 수 있어야 한다
   const seg = d.querySelector('#on-game'), btns = [...seg.querySelectorAll('button')];
-  check('게임 고르기는 select가 아니라 선택 버튼', seg.tagName === 'DIV' && seg.getAttribute('role') === 'radiogroup' && btns.length === 2 && !d.querySelector('#g-online select'));
+  check('게임 고르기는 select가 아니라 선택 버튼', seg.tagName === 'DIV' && seg.getAttribute('role') === 'radiogroup' && btns.length === 3 && btns.map(b => b.dataset.v).join() === 'holdem,stud,blackjack' && !d.querySelector('#g-online select'));
   check('기본값은 홀덤', seg.value === 'holdem' && btns[0].classList.contains('on') && btns[0].getAttribute('aria-checked') === 'true');
   let fired = 0; seg.addEventListener('change', () => fired++);
-  btns[1].click();
-  check('누르면 블랙잭으로 바뀌고 change 발생', seg.value === 'blackjack' && btns[1].classList.contains('on') && !btns[0].classList.contains('on') && fired === 1);
+  const bjBtn = seg.querySelector('[data-v=blackjack]'), studBtn = seg.querySelector('[data-v=stud]');
+  bjBtn.click();
+  check('누르면 블랙잭으로 바뀌고 change 발생', seg.value === 'blackjack' && bjBtn.classList.contains('on') && !btns[0].classList.contains('on') && fired === 1);
+  studBtn.click();
+  check('7포커도 고를 수 있고 change 발생', seg.value === 'stud' && studBtn.classList.contains('on') && !bjBtn.classList.contains('on') && fired === 2);
   seg.value = 'holdem';
-  check('코드에서 value를 넣어도 표시가 맞춰짐(이벤트는 없음)', btns[0].classList.contains('on') && btns[0].getAttribute('aria-checked') === 'true' && btns[1].getAttribute('aria-checked') === 'false' && fired === 1);
+  check('코드에서 value를 넣어도 표시가 맞춰짐(이벤트는 없음)', btns[0].classList.contains('on') && btns[0].getAttribute('aria-checked') === 'true' && bjBtn.getAttribute('aria-checked') === 'false' && studBtn.getAttribute('aria-checked') === 'false' && fired === 2);
   seg.value = '엉뚱한값';
   check('없는 값은 무시', seg.value === 'holdem');
 
