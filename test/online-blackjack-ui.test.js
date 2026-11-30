@@ -1,4 +1,4 @@
-// node test/online-blackjack-ui.test.js — 방장 1 + 손님 1이 실제 화면으로 블랙잭 방을 만들고 두 판을 치른다. (npm i --no-save jsdom)
+// node test/online-blackjack-ui.test.js — 방장 1 + 손님 1이 실제 화면으로 블랙잭 대결 방을 만들고 두 판을 치른다. (npm i --no-save jsdom)
 const { openPage, sleep } = require('./jsdom-page');
 const errs = [];
 const fails = [];
@@ -45,7 +45,8 @@ async function waitFor(fn, ms = 20000) { const t0 = Date.now(); while (Date.now(
   G.d.querySelector('.buyin-pick input').value = 300000;
   G.d.querySelector('#g-online [data-join]').click();
   check(await waitFor(() => !G.d.querySelector('#g-online [data-table]').hidden), '손님이 코드로 입장했다');
-  check(/블랙잭/.test(G.d.querySelector('[data-gamename]').textContent), '손님 화면에 방 종류(블랙잭)가 표시된다');
+  check(/블랙잭 대결/.test(G.d.querySelector('[data-gamename]').textContent), '손님 화면에 방 종류(블랙잭 대결)가 표시된다');
+  check(/판돈/.test(G.d.querySelector('[data-potlabel]').textContent), '딜러 대신 판돈이 표시된다');
   check(G.d.querySelector('#g-online [data-ranks]').hidden, '블랙잭 방에는 홀덤 족보 표가 숨겨진다');
 
   const msgOf = d => d.querySelector('#g-online [data-msg]').textContent;
@@ -58,6 +59,14 @@ async function waitFor(fn, ms = 20000) { const t0 = Date.now(); while (Date.now(
       P.d.querySelector('#g-online [data-ok]').click();
     }
     // 진행: 각자 자기 차례에 멈추기(가끔 카드 받기)
+    const seen = await waitFor(() => G.d.querySelector('#g-online [data-a=stand]') || H.d.querySelector('#g-online [data-a=stand]'));
+    check(seen, '차례가 오면 카드 받기/멈추기 버튼이 뜬다');
+    for (const [P, name] of [[H, '방장'], [G, '손님']]) {
+      const opp = P.d.querySelector('#g-online .seats-top .pseat'), mine = P.d.querySelector('#g-online .seat-me .pseat');
+      check(opp && opp.querySelectorAll('.card.back').length >= 1, name + ' 화면에서 상대 카드는 일부 뒤집혀 있다');
+      check(mine && mine.querySelectorAll('.card').length >= 2 && mine.querySelectorAll('.card.back').length === 0, name + ' 화면에서 내 카드는 전부 보인다');
+      check(!P.d.querySelector('#g-online .board .card'), name + ' 화면에 딜러 카드가 없다');
+    }
     const t0 = Date.now(); let moves = 0;
     while (Date.now() - t0 < 60000 && !([H, G].every(P => P.d.querySelector('#g-online .pnote.res')))) {
       for (const P of [H, G]) {
@@ -68,15 +77,16 @@ async function waitFor(fn, ms = 20000) { const t0 = Date.now(); while (Date.now(
     }
     const resH = [...H.d.querySelectorAll('#g-online .pnote.res')].map(e => e.textContent);
     const resG = [...G.d.querySelectorAll('#g-online .pnote.res')].map(e => e.textContent);
-    console.log('  결과(방장 화면):', resH.join(' | '), '/ 딜러:', msgOf(H.d).slice(0, 40));
+    console.log('  결과(방장 화면):', resH.join(' | '), '/', msgOf(H.d).slice(0, 60));
     check(resH.length === 2 && resG.length === 2, '두 사람 결과가 양쪽 화면에 모두 보인다');
     check([...resH].sort().join() === [...resG].sort().join(), '방장과 손님 화면의 결과가 같다 (내 자리 위치만 다름)');
     check(resH.every(t => /승리|패배|무승부|블랙잭|21 넘음/.test(t)), '결과 문구가 정상이다');
-    const dealerShown = G.d.querySelectorAll('#g-online .board .card:not(.back):not(.slot)').length;
-    check(dealerShown >= 2, '정산 때 딜러 카드가 모두 공개된다 (' + dealerShown + '장)');
+    check(resH.some(t => /승리|블랙잭/.test(t)) || resH.every(t => /무승부|21 넘음/.test(t)), '이긴 사람이 있거나 무승부다');
+    const shown = G.d.querySelectorAll('#g-online .felt .card:not(.back):not(.slot)').length, backs = G.d.querySelectorAll('#g-online .felt .card.back').length;
+    check(shown >= 4 && backs === 0, '정산 때 모든 카드가 공개된다 (공개 ' + shown + '장, 뒷면 ' + backs + '장)');
   }
 
-  // 퇴장: 손님 → 방장. 지갑에 칩이 돌아와야 한다 (딜러한테 잃은 만큼만 줄어듦)
+  // 퇴장: 손님 → 방장. 지갑에 칩이 돌아와야 한다 (둘이 주고받은 만큼만 변함)
   check(await waitFor(() => G.d.querySelector('#g-online [data-ctrl] .actions button:last-child')), '나가기 버튼이 있다');
   G.d.querySelector('#g-online [data-ctrl] .actions button:last-child').click();
   check(await waitFor(() => !G.d.querySelector('#g-online [data-lobby]').hidden), '손님이 로비로 돌아간다');

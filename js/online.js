@@ -10,7 +10,7 @@
   root.innerHTML =
     '<div data-lobby class="lobby panel">' +
     '<h2>친구랑 같이 하기 <small class="who" data-who></small></h2>' +
-    '<p>친구들이랑 같이 하는 방이야. 홀덤, 7포커, 블랙잭을 2~6명이 할 수 있어. 열린 방에서 <b>입장</b>을 누르거나, 게임을 골라 직접 방을 만들어봐.</p>' +
+    '<p>친구들이랑 같이 하는 방이야. 홀덤, 7포커, 블랙잭 대결을 2~6명이 할 수 있어. 열린 방에서 <b>입장</b>을 누르거나, 게임을 골라 직접 방을 만들어봐.</p>' +
     '<div class="field"><span>바이인 (전 재산의 80%까지)</span><div data-buyin></div></div>' +
     '<div class="rooms" data-rooms></div>' +
     '<div class="field"><span>만들 방의 게임</span><div data-game-slot></div></div>' +
@@ -29,7 +29,7 @@
     '<div class="panel hctrl" data-ctrl></div>' +
     '<ul class="log" data-log></ul><div data-ranks></div></div>';
 
-  var gameSeg = C.segmented([{ value: 'holdem', label: '텍사스 홀덤' }, { value: 'stud', label: '7포커' }, { value: 'blackjack', label: '블랙잭' }], 'holdem');
+  var gameSeg = C.segmented([{ value: 'holdem', label: '텍사스 홀덤' }, { value: 'stud', label: '7포커' }, { value: 'blackjack', label: '블랙잭 대결' }], 'holdem');
   gameSeg.id = 'on-game';
   root.querySelector('[data-game-slot]').appendChild(gameSeg);
   var q = function (s) { return root.querySelector(s); };
@@ -55,19 +55,19 @@
   var snap = null, myHand = [], myHandNo = 0, localDeadline = 0, hostKey = null, busy = false;
   var sendTimer = null, pendingState = null, ctrlKey = '', clock = null;
   var roomGame = 'holdem', hostGame = null, bjBet = 0, lastBjBet = 0;
-  var GAME_NAMES = { holdem: '텍사스 홀덤', stud: '7포커', blackjack: '블랙잭' };
+  var GAME_NAMES = { holdem: '텍사스 홀덤', stud: '7포커', blackjack: '블랙잭 대결' };
   var feltEl = q('.felt');
   function bjMin() { return 100 * C.scale; }      // 혼자 하는 블랙잭과 같은 최소 베팅
 
   function bjHelp() {
     var d = document.createElement('details'); d.className = 'help';
-    d.innerHTML = '<summary>블랙잭이 처음이면</summary><ul>' +
-      '<li>다 같이 딜러 한 명이랑 겨뤄. 친구끼리 싸우는 게 아니야.</li>' +
-      '<li>카드 합을 <b>21에 가깝게</b> 만들면 이겨. 21을 넘으면 져.</li>' +
-      '<li>베팅 시간 안에 베팅하면, 한 명씩 차례로 <b>카드 받기 / 멈추기 / 2배로 한 장</b>을 골라.</li>' +
-      '<li>처음 두 장이 21이면 <b>블랙잭</b>(1.5배 보너스). 동점은 베팅금 반환.</li>' +
-      '<li>딜러는 합이 17이 될 때까지 카드를 받아.</li>' +
-      '<li>판 도중에 나가면 그 판 베팅은 돌려받지 못해.</li></ul>';
+    d.innerHTML = '<summary>블랙잭 대결이 처음이면</summary><ul>' +
+      '<li>딜러 없이 <b>친구끼리 겨뤄.</b> 21을 넘기지 않은 사람 중 카드 합이 제일 큰 사람이 판돈을 가져가.</li>' +
+      '<li>베팅 시간 안에 베팅하면 두 장씩 받아. <b>내 카드는 나한테만 보이고</b>, 다른 사람에게는 첫 장만 보여.</li>' +
+      '<li>한 명씩 차례로 <b>카드 받기 / 멈추기 / 2배로 한 장</b>을 골라. 21을 넘으면 져.</li>' +
+      '<li>모두 끝나면 카드를 한꺼번에 공개하고 정산해. 처음 두 장이 21인 <b>블랙잭</b>은 일반 21보다 세. 동점이면 판돈을 나눠 가져.</li>' +
+      '<li>베팅이 서로 달라도 괜찮아. 내 베팅보다 많은 돈은 따지도 잃지도 않아. 모두 21을 넘으면 베팅금을 돌려받아.</li>' +
+      '<li>시작 순서는 판마다 한 칸씩 돌아가. 판 도중에 나가면 그 판 베팅은 돌려받지 못해.</li></ul>';
     return d;
   }
   function setStatus(t) { statusEl.textContent = t || ''; }
@@ -177,7 +177,7 @@
       var info = document.createElement('div'); info.className = 'rinfo';
       var t = document.createElement('b'); t.textContent = String(m.title || '').slice(0, 14) || '이름 없는 방';
       var sub = document.createElement('small');
-      ['방장 ' + String(m.name || '').slice(0, 10), m.game === 'blackjack' ? '블랙잭' : m.game === 'stud' ? '7포커' : '홀덤', '코드 ' + m.room, n + '/' + max + '명', m.live ? '게임 중' : '대기 중']
+      ['방장 ' + String(m.name || '').slice(0, 10), m.game === 'blackjack' ? '블랙잭 대결' : m.game === 'stud' ? '7포커' : '홀덤', '코드 ' + m.room, n + '/' + max + '명', m.live ? '게임 중' : '대기 중']
         .forEach(function (part, i) {                      // 조각 단위로만 줄바꿈 ("1/6\n명" 방지)
           if (i) sub.appendChild(document.createTextNode(' · '));
           var sp = document.createElement('span'); sp.textContent = part; sub.appendChild(sp);
@@ -198,7 +198,7 @@
   /* ---------- 방 만들기 / 입장 ---------- */
   function readBuyin(game) {
     var v = buyinPick.read(); if (!v) return 0;
-    if (game === 'blackjack' && v < bjMin()) { C.toast('블랙잭 방은 바이인이 최소 ' + C.fmt(bjMin()) + '이야'); return 0; }
+    if (game === 'blackjack' && v < bjMin()) { C.toast('블랙잭 대결 방은 바이인이 최소 ' + C.fmt(bjMin()) + '이야'); return 0; }
     return v;
   }
   function prepareMe() { me = { id: C.playerId(), name: C.playerName() }; }
@@ -242,7 +242,7 @@
     role = 'guest'; roomGame = hostGame || 'holdem';
     if (roomGame === 'blackjack' && buyin < bjMin()) {
       await closeChannel(); role = null; busy = false;
-      return setStatus('이 방은 블랙잭이야. 바이인이 최소 ' + C.fmt(bjMin()) + '이어야 해.');
+      return setStatus('이 방은 블랙잭 대결이야. 바이인이 최소 ' + C.fmt(bjMin()) + '이어야 해.');
     }
     var ack = await new Promise(function (resolve) {
       var t = setTimeout(function () { joinWaiter = null; resolve(null); }, 6000);
@@ -262,7 +262,7 @@
     setStatus(''); lobbyEl.hidden = true; tableEl.hidden = false;
     q('[data-code]').textContent = code;
     q('[data-gamename]').textContent = GAME_NAMES[roomGame];
-    q('[data-potlabel]').textContent = roomGame === 'blackjack' ? '딜러' : '팟';
+    q('[data-potlabel]').textContent = roomGame === 'blackjack' ? '판돈' : '팟';
     var ranksEl = q('[data-ranks]');
     ranksEl.innerHTML = ''; ranksEl.appendChild(C.handTable(roomGame === 'stud' ? StudUI.NOTE : undefined));   // 족보 아래 설명이 게임마다 다르다
     ranksEl.hidden = roomGame === 'blackjack';
@@ -290,6 +290,7 @@
     if (refund !== false) C.toast(stack > 0 ? C.fmt(stack) + ' 칩을 지갑으로 가져왔어' : '방에서 나왔어');
     engine = null; snap = null; myHand = []; myHandNo = 0; ctrlKey = '';
     lastActSeq = null; if (actBanner) actBanner.classList.remove('show');
+    hideBust(); bustDismissed = false; bustNow = false; clearTimeout(bustTimer); bustTimer = null;
     lobbyEl.hidden = false; tableEl.hidden = true; busy = false; setStatus('');
     await lobbyClose();                       // 방장이었다면 방 광고도 내린다
     if (curTab === 'online') lobbyOpen();
@@ -327,7 +328,7 @@
       if (m.t === 'ack' && m.to === me.id) {
         if (m.kind === 'join' && joinWaiter) joinWaiter(m);
         else if (m.kind === 'rebuy') {
-          if (m.ok) { C.add(-Number(m.amount)); C.toast('리바이 완료'); }
+          if (m.ok) { C.add(-Number(m.amount)); C.toast('칩을 충전했어'); hideBust(); }
           else C.toast(m.reason || '리바이가 안 됐어');
         }
       } else if (m.t === 'state' && role === 'guest') {
@@ -345,6 +346,7 @@
     var seat = engine._seats().filter(function (s) { return s.id === id; })[0];
     if (!seat) return;
     if (roomGame === 'holdem' && seat.hand.length && !seat.folded) send({ t: 'hand', to: id, cards: seat.hand, no: engine.snapshot().handNo });
+    else if (roomGame === 'blackjack') { if (seat.hand.length && seat.inRound && !engine.snapshot().reveal) send({ t: 'hand', to: id, cards: seat.hand, no: engine.snapshot().handNo }); }
     else if (roomGame === 'stud') { var pv = engine.privateFor(id); if (pv) send({ t: 'hand', to: id, cards: pv.cards, no: pv.no }); }
   }
 
@@ -458,6 +460,67 @@
     tick();
   }
 
+  /* ---------- 칩이 다 떨어졌을 때: 방을 나갈지, 지갑에서 더 충전할지 묻는다 (홀덤/7포커/블랙잭 공용) ---------- */
+  var bustEl = null, bustPick = null, bustOpen = false, bustDismissed = false;
+  function buildBust() {
+    bustEl = document.createElement('div'); bustEl.className = 'modal'; bustEl.hidden = true;
+    bustEl.innerHTML =
+      '<div class="modal-box bust-box" role="dialog" aria-modal="true" aria-label="칩이 다 떨어졌어요">' +
+      '<div class="modal-head"><h2>칩이 다 떨어졌어요</h2></div>' +
+      '<div class="modal-body"><p class="bust-q">방을 나갈까요? 아니면 지갑에서 칩을 더 가져올까요?</p>' +
+      '<p class="rule bust-wallet" data-bwallet></p><div data-bpick></div>' +
+      '<div class="actions"><button type="button" class="primary" data-bcharge>충전하고 계속하기</button>' +
+      '<button type="button" data-bleave>방 나가기</button></div>' +
+      '<button type="button" class="ghost" data-bclose>잠깐 구경할게요</button></div></div>';
+    root.appendChild(bustEl);
+    bustPick = C.buyinPicker();
+    bustEl.querySelector('[data-bpick]').appendChild(bustPick.el);
+    bustEl.querySelector('[data-bcharge]').addEventListener('click', chargeFromBust);
+    bustEl.querySelector('[data-bleave]').addEventListener('click', function () { hideBust(); leaveRoom(true); });
+    bustEl.querySelector('[data-bclose]').addEventListener('click', function () { bustDismissed = true; hideBust(); });
+  }
+  function showBust() {
+    if (!bustEl) buildBust();
+    bustEl.querySelector('[data-bwallet]').textContent = '지갑에 ' + C.fmt(C.money()) + ' 있어. 나가도 지갑은 그대로야.';
+    bustEl.hidden = false; bustOpen = true;
+  }
+  function hideBust() { if (bustEl) bustEl.hidden = true; bustOpen = false; }
+  var bustTimer = null, bustNow = false;
+  function syncBust(busted) {
+    bustNow = busted;
+    if (!busted) { bustDismissed = false; clearTimeout(bustTimer); bustTimer = null; if (bustOpen) hideBust(); return; }
+    if (!bustDismissed && !bustOpen && !bustTimer) {      // 방금 끝난 판 결과를 잠깐 볼 수 있게 조금 있다가 묻는다
+      bustTimer = setTimeout(function () { bustTimer = null; if (bustNow && !bustDismissed && !bustOpen && role) showBust(); }, 1500);
+    }
+  }
+  function chargeFromBust() {
+    var v = bustPick.read(); if (!v) return;
+    if (roomGame === 'blackjack' && v < bjMin()) { C.toast('블랙잭 대결은 최소 ' + C.fmt(bjMin()) + '부터 충전할 수 있어'); return; }
+    if (role === 'host') {
+      var r = engine.rebuy(me.id, v);
+      if (r.ok) { C.add(-v); C.toast('칩을 충전했어'); hideBust(); } else C.toast(r.reason);
+    } else send({ t: 'rebuy', id: me.id, amount: v });     // 손님은 방장 확인(ack)이 오면 지갑에서 빠지고 창이 닫힌다
+  }
+  // 컨트롤 영역에 같이 보여 주는 안내와 버튼 (창을 닫았을 때 다시 열 수 있게)
+  function bustPanel(note) {
+    var info = document.createElement('p'); info.className = 'rule'; info.textContent = note;
+    ctrlEl.appendChild(info);
+    var row = document.createElement('div'); row.className = 'actions';
+    var ch = document.createElement('button'); ch.type = 'button'; ch.className = 'primary'; ch.textContent = '칩 충전하기';
+    ch.addEventListener('click', function () { bustDismissed = false; showBust(); });
+    var lv = document.createElement('button'); lv.type = 'button';
+    lv.textContent = role === 'host' ? '방 닫고 나가기' : '나가기';
+    lv.addEventListener('click', function () { leaveRoom(true); });
+    row.appendChild(ch); row.appendChild(lv); ctrlEl.appendChild(row);
+  }
+  function leaveRow(mine) {
+    var row = document.createElement('div'); row.className = 'actions';
+    var lv = document.createElement('button'); lv.type = 'button';
+    lv.textContent = role === 'host' ? '방 닫고 나가기' : '나가기 (' + C.fmt(mine.stack) + ')';
+    lv.addEventListener('click', function () { leaveRoom(true); });
+    row.appendChild(lv); ctrlEl.appendChild(row);
+  }
+
   /* ---------- 7포커 화면 ---------- */
   function renderStud() {
     topEl.innerHTML = ''; meEl.innerHTML = '';
@@ -478,39 +541,24 @@
   }
   function renderStudControls(mine) {
     if (!mine) { ctrlEl.innerHTML = ''; return; }
-    var busted = mine.stack === 0 && !(snap.phase === 'hand' && mine.inHand);
-    var key = [snap.handNo, snap.phase, snap.street, snap.toAct, snap.currentBet, snap.pot, mine.stack, busted].join('|');
+    var busted = mine.stack === 0 && !mine.left && !(snap.phase === 'hand' && mine.inHand);
+    syncBust(busted);
+    var key = [snap.handNo, snap.phase, snap.street, snap.toAct, snap.currentBet, snap.pot, mine.stack, busted, bustDismissed].join('|');
     if (key === ctrlKey) return;
     ctrlKey = key; ctrlEl.innerHTML = ''; ctrlEl.onclick = null;
     if (snap.toAct === me.id) return StudUI.betControls(ctrlEl, snap, mine, act);
+    if (busted) return bustPanel('칩이 다 떨어졌어. 지갑에서 충전하면 다음 판부터 다시 참여해. 방을 나가도 지갑은 그대로야.');
     var info = document.createElement('p'); info.className = 'rule';
-    info.textContent = busted ? '칩이 다 떨어졌어. 리바이하면 다음 판부터 다시 참여해.'
-      : snap.phase === 'waiting' ? '친구를 기다리는 중이야. 코드 ' + code + ' 를 알려줘.'
+    info.textContent = snap.phase === 'waiting' ? '친구를 기다리는 중이야. 코드 ' + code + ' 를 알려줘.'
       : snap.phase === 'between' ? '곧 다음 판이 시작돼.'
       : (snap.toAct ? '다른 사람 차례야.' : '진행 중…');
     ctrlEl.appendChild(info);
-    var row = document.createElement('div'); row.className = 'actions';
-    if (busted) {
-      [0.2, 0.5, 0.8].map(function (f) { return Math.floor(C.money() * f); })
-        .filter(function (v, i, a) { return v >= C.minBuyin() && a.indexOf(v) === i; }).forEach(function (v) {
-        var b = document.createElement('button'); b.type = 'button'; b.className = 'primary';
-        b.textContent = C.fmt(v) + ' 리바이'; b.disabled = v > C.maxBuyin();
-        b.addEventListener('click', function () {
-          if (role === 'host') { var r = engine.rebuy(me.id, v); if (r.ok) C.add(-v); else C.toast(r.reason); }
-          else send({ t: 'rebuy', id: me.id, amount: v });
-        });
-        row.appendChild(b);
-      });
-    }
-    var lv = document.createElement('button'); lv.type = 'button';
-    lv.textContent = role === 'host' ? '방 닫고 나가기' : '나가기 (' + C.fmt(mine.stack) + ')';
-    lv.addEventListener('click', function () { leaveRoom(true); });
-    row.appendChild(lv);
-    ctrlEl.appendChild(row);
+    leaveRow(mine);
   }
 
-  /* ---------- 블랙잭 화면 ---------- */
+  /* ---------- 블랙잭 대결 화면 ---------- */
   var STATE_TEXT = { bj: '블랙잭!', bust: '21 넘음', stood: '멈춤', bet: '베팅 완료' };
+  function myBJ() { return snap && myHandNo === snap.handNo && myHand.length && !snap.reveal ? myHand : null; }
   function bjSeatEl(s, isMe) {
     var d = document.createElement('div');
     d.className = 'pseat' + (snap.toAct === s.id ? ' acting' : '') + (isMe ? ' me' : '') + (s.left ? ' folded' : '');
@@ -519,13 +567,20 @@
     head.appendChild(nm); d.appendChild(head);
     var st = document.createElement('div'); st.className = 'pstack'; st.textContent = C.fmt(s.stack); d.appendChild(st);
     var cards = document.createElement('div'); cards.className = 'hand small';
-    s.cards.forEach(function (c) { cards.appendChild(C.Cards.el(c)); });
+    var mineCards = isMe && s.inRound ? myBJ() : null;
+    if (mineCards) mineCards.forEach(function (c) { cards.appendChild(C.Cards.el(c)); });                 // 내 카드는 전부 보인다
+    else if (isMe && s.inRound && !snap.reveal && s.n) { for (var i = 0; i < s.n; i++) cards.appendChild(C.Cards.el(null, true)); }   // 내 패를 받는 중
+    else s.cards.forEach(function (c) { cards.appendChild(C.Cards.el(c, !c)); });                           // 남의 카드는 첫 장만
     d.appendChild(cards);
     var note = document.createElement('div'); note.className = 'pnote';
-    var t = [];
-    if (s.cards.length) t.push('합 ' + s.total);
+    var t = [], total = mineCards ? OnlineBlackjack.score(mineCards) : s.total;
+    if (mineCards) t.push('합 ' + total + (mineCards.length === 2 && total === 21 ? ' · 블랙잭!' : ''));
+    else if (s.total) t.push('합 ' + s.total);
+    else if (s.n && !snap.reveal) t.push('카드 ' + s.n + '장');
     if (s.bet) t.push('베팅 ' + C.fmt(s.bet));
-    if (s.left) t.push('나감'); else if (STATE_TEXT[s.state] && !(s.state === 'bet' && s.cards.length)) t.push(STATE_TEXT[s.state]);
+    var stText = STATE_TEXT[s.state];
+    if (s.left) t.push('나감');
+    else if (stText && !(s.state === 'bet' && s.n) && !(mineCards && s.state === 'stood' && total === 21 && mineCards.length === 2)) t.push(stText);
     note.textContent = t.join(' · ');
     if (s.result && snap.phase === 'between') { note.textContent = s.result; note.classList.add('res'); }
     if (snap.toAct === s.id) { var tm = document.createElement('span'); tm.className = 'timer'; tm.setAttribute('data-timer', ''); note.appendChild(document.createTextNode(' ')); note.appendChild(tm); }
@@ -539,9 +594,7 @@
       if (s.id === me.id) { mine = s; meEl.appendChild(bjSeatEl(s, true)); } else topEl.appendChild(bjSeatEl(s, false));
     });
     boardEl.innerHTML = '';
-    if (snap.dealer.cards.length) snap.dealer.cards.forEach(function (c) { boardEl.appendChild(C.Cards.el(c, !c)); });
-    else for (var i = 0; i < 2; i++) boardEl.appendChild(Object.assign(document.createElement('div'), { className: 'card slot' }));
-    potEl.textContent = snap.dealer.cards.length ? snap.dealer.total : '-';
+    potEl.textContent = C.fmt(snap.pot || 0);
     msgEl.textContent = snap.msg;
     if (snap.phase === 'betting') {
       var tm = document.createElement('span'); tm.className = 'timer'; tm.setAttribute('data-timer', '');
@@ -554,11 +607,13 @@
   }
   function renderBJControls(mine) {
     if (!mine) { ctrlEl.innerHTML = ''; return; }
-    var key = [snap.round, snap.phase, snap.toAct, mine.stack, mine.bet, mine.state, mine.cards.length].join('|');
+    var minBet = snap.minBet;
+    var inPlay = mine.inRound && snap.phase === 'playing';
+    var busted = !mine.left && mine.stack < minBet && !inPlay;
+    syncBust(busted);
+    var key = [snap.round, snap.phase, snap.toAct, mine.stack, mine.bet, mine.state, mine.n, busted, bustDismissed].join('|');
     if (key === ctrlKey) return;
     ctrlKey = key; ctrlEl.innerHTML = ''; ctrlEl.onclick = null;
-    var minBet = snap.minBet;
-    var inPlay = mine.inRound && (snap.phase === 'playing' || snap.phase === 'dealer');
 
     if (snap.phase === 'betting' && mine.state === 'idle') {
       bjBet = Math.max(minBet, Math.min(lastBjBet || minBet, mine.stack));
@@ -582,7 +637,7 @@
       return;
     }
     if (snap.toAct === me.id) {
-      var canDouble = mine.cards.length === 2 && mine.stack >= mine.bet;
+      var canDouble = mine.n === 2 && mine.stack >= mine.bet;
       ctrlEl.innerHTML = '<div class="actions">' +
         '<button type="button" class="primary" data-a="hit">카드 받기<small>히트</small></button>' +
         '<button type="button" data-a="stand">멈추기<small>스탠드</small></button>' +
@@ -593,32 +648,14 @@
       };
       return;
     }
-    var busted = mine.stack < minBet && !inPlay;
+    if (busted) return bustPanel('칩이 부족해. 지갑에서 충전하면 다음 판부터 다시 참여해. 방을 나가도 지갑은 그대로야.');
     var info = document.createElement('p'); info.className = 'rule';
-    info.textContent = busted ? '칩이 부족해. 리바이하면 다음 판부터 다시 참여해.'
-      : snap.phase === 'betting' ? (mine.state === 'bet' ? '다른 사람 베팅을 기다리는 중이야.' : '이번 판은 쉬어.')
-      : snap.phase === 'waiting' ? '친구를 기다리는 중이야. 코드 ' + code + ' 를 알려줘.'
+    info.textContent = snap.phase === 'betting' ? (mine.state === 'bet' ? '다른 사람 베팅을 기다리는 중이야.' : '이번 판은 쉬어.')
+      : snap.phase === 'waiting' ? '친구를 기다리는 중이야. 코드 ' + code + ' 를 알려줘. (2명 이상 있어야 시작해)'
       : snap.phase === 'between' ? '곧 다음 판 베팅이 시작돼.'
       : (snap.toAct ? '다른 사람 차례야.' : '진행 중…');
     ctrlEl.appendChild(info);
-    var row = document.createElement('div'); row.className = 'actions';
-    if (busted) {
-      [0.2, 0.5, 0.8].map(function (f) { return Math.floor(C.money() * f); })
-        .filter(function (v, i, a) { return v >= minBet && v >= C.minBuyin() && a.indexOf(v) === i; }).forEach(function (v) {
-        var b = document.createElement('button'); b.type = 'button'; b.className = 'primary';
-        b.textContent = C.fmt(v) + ' 리바이'; b.disabled = v > C.maxBuyin();
-        b.addEventListener('click', function () {
-          if (role === 'host') { var r = engine.rebuy(me.id, v); if (r.ok) C.add(-v); else C.toast(r.reason); }
-          else send({ t: 'rebuy', id: me.id, amount: v });
-        });
-        row.appendChild(b);
-      });
-    }
-    var lv = document.createElement('button'); lv.type = 'button';
-    lv.textContent = role === 'host' ? '방 닫고 나가기' : '나가기 (' + C.fmt(mine.stack) + ')';
-    lv.addEventListener('click', function () { leaveRoom(true); });
-    row.appendChild(lv);
-    ctrlEl.appendChild(row);
+    leaveRow(mine);
   }
 
   var lastNeedHand = 0;
@@ -626,9 +663,11 @@
     var el = root.querySelector('[data-timer]');
     if (el && snap && (snap.toAct || snap.phase === 'betting')) el.textContent = Math.max(0, Math.ceil((localDeadline - Date.now()) / 1000)) + '초';
     // 손님: 이번 핸드 내 패가 아직 없으면 방장에게 다시 달라고 한다 (1초마다)
-    if (role === 'guest' && snap && snap.phase === 'hand' && Date.now() - lastNeedHand > 1000) {
+    var needPhase = snap && (snap.game === 'blackjack' ? snap.phase === 'playing' : snap.phase === 'hand');
+    if (role === 'guest' && needPhase && Date.now() - lastNeedHand > 1000) {
       var me2 = snap.seats.filter(function (x) { return x.id === me.id; })[0];
-      if (me2 && me2.inHand && !me2.folded && (myHandNo !== snap.handNo || !myHand.length || (snap.game === 'stud' && myHand.length < me2.downCount))) {
+      var inRoundNow = me2 && (snap.game === 'blackjack' ? me2.inRound : (me2.inHand && !me2.folded));
+      if (inRoundNow && (myHandNo !== snap.handNo || !myHand.length || (snap.game === 'stud' && myHand.length < me2.downCount))) {
         lastNeedHand = Date.now(); send({ t: 'needhand', id: me.id });
       }
     }
@@ -638,8 +677,9 @@
     var key;
     if (!mine) { ctrlEl.innerHTML = ''; return; }
     var myTurn = snap.toAct === me.id;
-    var busted = mine.stack === 0 && !(snap.phase === 'hand' && mine.inHand);
-    key = [snap.handNo, snap.phase, snap.toAct, snap.currentBet, snap.board.length, mine.stack, busted].join('|');
+    var busted = mine.stack === 0 && !mine.left && !(snap.phase === 'hand' && mine.inHand);
+    syncBust(busted);
+    key = [snap.handNo, snap.phase, snap.toAct, snap.currentBet, snap.board.length, mine.stack, busted, bustDismissed].join('|');
     if (key === ctrlKey) return;
     ctrlKey = key;
     ctrlEl.innerHTML = '';
@@ -670,31 +710,13 @@
         else if (b.dataset.a === 'raise') act({ type: 'raise', to: Number(range.value) });
       };
     } else {
+      if (busted) return bustPanel('칩이 다 떨어졌어. 지갑에서 충전하면 다음 핸드부터 다시 참여해. 방을 나가도 지갑은 그대로야.');
       var info = document.createElement('p'); info.className = 'rule';
-      info.textContent = busted ? '칩이 다 떨어졌어. 리바이하면 다음 핸드부터 다시 참여해.'
-        : snap.phase === 'waiting' ? '친구를 기다리는 중이야. 코드 ' + code + ' 를 알려줘.'
+      info.textContent = snap.phase === 'waiting' ? '친구를 기다리는 중이야. 코드 ' + code + ' 를 알려줘.'
         : snap.phase === 'between' ? '곧 다음 핸드가 시작돼.'
         : (snap.toAct ? '다른 사람 차례야.' : '진행 중…');
       ctrlEl.appendChild(info);
-      var row = document.createElement('div'); row.className = 'actions';
-      if (busted) {
-        [0.2, 0.5, 0.8].map(function (f) { return Math.floor(C.money() * f); })
-          .filter(function (v, i, a) { return v >= C.minBuyin() && a.indexOf(v) === i; }).forEach(function (v) {
-          var b = document.createElement('button'); b.type = 'button'; b.className = 'primary';
-          b.textContent = C.fmt(v) + ' 리바이'; b.disabled = v > C.maxBuyin();
-          b.addEventListener('click', function () {
-            if (role === 'host') {
-              var r = engine.rebuy(me.id, v); if (r.ok) C.add(-v); else C.toast(r.reason);
-            } else send({ t: 'rebuy', id: me.id, amount: v });
-          });
-          row.appendChild(b);
-        });
-      }
-      var lv = document.createElement('button'); lv.type = 'button';
-      lv.textContent = role === 'host' ? '방 닫고 나가기' : '나가기 (' + C.fmt(mine.stack) + ')';
-      lv.addEventListener('click', function () { leaveRoom(true); });
-      row.appendChild(lv);
-      ctrlEl.appendChild(row);
+      leaveRow(mine);
     }
   }
 

@@ -382,3 +382,11 @@ html.locked header.top, html.locked nav.tabs, html.locked main, html.locked .how
   100% { opacity: 0; transform: translate(-50%, -52%) scale(.96); }
 }
 @media (prefers-reduced-motion: reduce) { .act-banner.show { animation: none; opacity: 1; transform: translate(-50%, -50%); } }
+
+/* 칩이 다 떨어졌을 때 묻는 창 */
+.bust-box { width: min(420px, 100%); }
+.bust-q { margin: 8px 0 0; font-weight: 700; }
+.bust-wallet { margin: 0; }
+.bust-box .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.bust-box .actions button { flex: 1 1 140px; }
+.bust-box .ghost { align-self: center; margin-top: 4px; }
