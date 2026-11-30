@@ -104,10 +104,19 @@
   var q = function (s) { return root.querySelector(s); };
   var listEl = q('[data-list]'), stageEl = q('[data-stage]'), bodyEl = q('[data-body]');
   var barEl = q('[data-bar]'), leftEl = q('[data-left]'), resultEl = q('[data-result]'), earnedEl = q('[data-earned]');
-  var cur = null, earned = 0;
+  var cur = null, earned = 0, lockUntil = 0, lockTimer = null;
+  var END_LOCK_MS = 1200;     // 시간이 끝난 직후엔 새 일을 못 시작한다 (연타하던 손이 시작 버튼을 눌러버리는 것 방지)
+
+  function lockJobs(ms) {
+    var btns = root.querySelectorAll('[data-job]');
+    lockUntil = Date.now() + ms;
+    btns.forEach(function (b) { b.disabled = true; });
+    clearTimeout(lockTimer);
+    lockTimer = setTimeout(function () { btns.forEach(function (b) { b.disabled = false; }); }, ms);
+  }
 
   function begin(job) {
-    if (cur) return;
+    if (cur || Date.now() < lockUntil) return;
     var now = Date.now();
     cur = { job: job, end: now + job.secs * 1000, n: 0, want: 0, done: false, timer: null };
     resultEl.textContent = '';
@@ -132,6 +141,7 @@
     var job = cur.job, pay = job.pay(cur, finished);
     cur.done = true; clearInterval(cur.timer); if (cur.cleanup) cur.cleanup(); cur = null;
     stageEl.hidden = true; listEl.hidden = false; bodyEl.innerHTML = '';
+    if (finished) { lockJobs(END_LOCK_MS); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); }
     if (pay > 0) {
       C.add(pay); earned += pay; earnedEl.textContent = C.fmt(earned);
       resultEl.textContent = (finished ? '수고했어! ' : '중간에 그만뒀어. ') + C.fmt(pay) + '원을 받았어';

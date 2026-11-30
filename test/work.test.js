@@ -48,6 +48,13 @@ let fails = 0; const check = (n, c) => { console.log(c ? 'OK  ' : 'FAIL', n); if
   await sleep(10500);
   check('전단지 10초 자동 종료 → +250,000', bal() === b3 + 250000 && !q('[data-list]').hidden);
 
+  // 시간이 끝난 직후엔 새 일을 못 시작한다 (연타하던 손이 시작 버튼을 눌러 한 번 더 하게 되는 문제)
+  q('[data-job=clean]').click();
+  check('끝난 직후 일 시작 막힘', q('[data-stage]').hidden && !q('[data-list]').hidden);
+  check('끝난 직후 일 버튼 비활성', [...d.querySelectorAll('#g-work [data-job]')].every(b => b.disabled));
+  await sleep(1300);
+  check('잠깐 뒤엔 일 버튼 다시 활성', [...d.querySelectorAll('#g-work [data-job]')].every(b => !b.disabled));
+
   // 청소 끝까지(20초)
   const b4 = bal(); q('[data-job=clean]').click();
   await sleep(20500);
