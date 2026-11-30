@@ -16,10 +16,34 @@
           '<button type="button" class="primary work-big" data-tap>전단지 주기 📄</button>' +
           '<div class="work-count"><b data-c>0</b>장 · <b data-p>0</b>원</div>';
         var c = body.querySelector('[data-c]'), p = body.querySelector('[data-p]');
-        body.querySelector('[data-tap]').addEventListener('click', function () {
+        var tapBtn = body.querySelector('[data-tap]'), sawPointer = false, lastKey = 0;
+        function tap() {
           if (s.done) return;
           s.n++; c.textContent = s.n; p.textContent = C.fmt(JOBS[0].pay(s));
+        }
+        // 연타가 씹히지 않게: click(손가락을 뗄 때, 브라우저가 합치거나 버림) 대신 누르는 순간에 센다.
+        tapBtn.addEventListener('pointerdown', function (e) {       // 마우스/터치/펜, 여러 손가락도 각각
+          if (e.button > 0) return;
+          sawPointer = true; tap();
         });
+        tapBtn.addEventListener('click', function () {              // 위에서 이미 센 클릭은 건너뜀 (프로그램/보조기기 클릭만 센다)
+          if (sawPointer) { sawPointer = false; return; }
+          if (Date.now() - lastKey < 400) return;
+          tap();
+        });
+        function isTapKey(e) { return e.key === ' ' || e.key === 'Enter' || e.code === 'Space'; }
+        function onKeyDown(e) {                                      // 스페이스/엔터 연타: 누르는 순간 센다 (누르고 있는 건 무시)
+          if (!isTapKey(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+          var t = e.target, tag = t && t.tagName;
+          if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+          e.preventDefault();                                        // 포커스된 버튼의 중복 클릭/스크롤 방지
+          if (e.repeat) return;
+          lastKey = Date.now(); tap();
+        }
+        function onKeyUp(e) { if (isTapKey(e)) e.preventDefault(); } // Firefox: 스페이스 keyup이 클릭을 만드는 것 방지
+        document.addEventListener('keydown', onKeyDown);
+        document.addEventListener('keyup', onKeyUp);
+        s.cleanup = function () { document.removeEventListener('keydown', onKeyDown); document.removeEventListener('keyup', onKeyUp); };
       }
     },
     {
@@ -106,7 +130,7 @@
   function finish(finished) {
     if (!cur) return;
     var job = cur.job, pay = job.pay(cur, finished);
-    cur.done = true; clearInterval(cur.timer); cur = null;
+    cur.done = true; clearInterval(cur.timer); if (cur.cleanup) cur.cleanup(); cur = null;
     stageEl.hidden = true; listEl.hidden = false; bodyEl.innerHTML = '';
     if (pay > 0) {
       C.add(pay); earned += pay; earnedEl.textContent = C.fmt(earned);
