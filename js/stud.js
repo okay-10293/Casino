@@ -4,7 +4,7 @@
   'use strict';
   var C = Casino;
   var root = document.getElementById('g-stud');
-  var ME = 'me', ANTE = 1000, MINBET = 2000, BOT_STACK = 200000, BOT_MIN = 20000;
+  var ME = 'me', ANTE = 1000, MINBET = 2000, BOT_STACK = 1000000, botStack = BOT_STACK;   // 봇 칩: 기본 100만, 내 바이인이 더 크면 그만큼
   var BOT_NAMES = ['민수', '지훈', '서연'];
 
   root.innerHTML =
@@ -40,6 +40,7 @@
     if (engine) return;
     if (buyin < C.minBuyin() || buyin > C.maxBuyin()) return C.toast('바이인은 전 재산의 80%까지야');
     C.add(-buyin); C.setTable(buyin);
+    botStack = Math.max(BOT_STACK, buyin);
     snap = null; myDown = []; myDownNo = 0; ctrlKey = '';
     engine = OnlineStud.createEngine({
       shuffled: C.Cards.shuffled, ante: ANTE, minBet: MINBET, manual: true, turnMs: 180000,
@@ -48,7 +49,7 @@
       onPrivate: function (id, cards, no) { if (id === ME) { myDown = cards; myDownNo = no; render(); } }
     });
     engine.addPlayer(ME, C.playerName(), buyin);
-    BOT_NAMES.forEach(function (n, i) { engine.addPlayer('bot' + i, n, BOT_STACK); });
+    BOT_NAMES.forEach(function (n, i) { engine.addPlayer('bot' + i, n, botStack); });
     lobbyEl.hidden = true; tableEl.hidden = false;
   }
 
@@ -71,7 +72,7 @@
     var mine = mySeat();
     if (mine) C.setTable(mine.stack);
     if (s.phase === 'between' || s.phase === 'waiting') {      // 칩이 거의 없는 봇은 다시 채워준다
-      s.seats.forEach(function (p) { if (p.id !== ME && p.stack < BOT_MIN) engine.refill(p.id, BOT_STACK); });
+      s.seats.forEach(function (p) { if (p.id !== ME && p.stack < botStack / 10) engine.refill(p.id, botStack); });
     }
     render();
     pump();

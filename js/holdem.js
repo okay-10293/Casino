@@ -4,7 +4,7 @@
   'use strict';
   var C = Casino, P = Poker;
   var root = document.getElementById('g-holdem');
-  var SB = 1000, BB = 2000, BOT_STACK = 200000;
+  var SB = 1000, BB = 2000, BOT_STACK = 1000000, botStack = BOT_STACK;   // 봇 칩: 기본 100만, 내 바이인이 더 크면 그만큼
   var BOT_NAMES = ['민수', '지훈', '서연'];
   var STAGES = [['플랍', 3], ['턴', 1], ['리버', 1]];
 
@@ -53,8 +53,9 @@
   function sit(buyin) {
     if (buyin < C.minBuyin() || buyin > C.maxBuyin()) return C.toast('바이인은 전 재산의 80%까지야');
     C.add(-buyin); C.setTable(buyin);
+    botStack = Math.max(BOT_STACK, buyin);
     seats = [{ name: C.playerName(), bot: false, stack: buyin }].concat(
-      BOT_NAMES.map(function (n) { return { name: n, bot: true, stack: BOT_STACK }; }));
+      BOT_NAMES.map(function (n) { return { name: n, bot: true, stack: botStack }; }));
     dealerIdx = C.rand(seats.length) - 1;
     logs = []; board = [];
     lobbyEl.hidden = true; tableEl.hidden = false;
@@ -120,7 +121,7 @@
   async function startHand() {
     inHand = true; humanFolded = false; board = []; deck = C.Cards.shuffled();
     seats.forEach(function (p) {
-      if (p.bot && p.stack < BB * 2) p.stack = BOT_STACK;
+      if (p.bot && p.stack < BB * 2) p.stack = botStack;
       p.hand = []; p.bet = 0; p.total = 0; p.folded = false; p.allin = false; p.show = false; p.result = '';
     });
     var n = seats.length;
