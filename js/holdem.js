@@ -331,8 +331,4 @@
       if (b.dataset.end === 'next') startHand(); else leave();
     };
   }
-
-  document.addEventListener('casino:reset', function () {
-    if (seats.length) location.reload(); // 진행 중인 테이블 상태를 깔끔하게 버린다
-  });
 })();

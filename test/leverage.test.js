@@ -1,4 +1,4 @@
-// node test/leverage.test.js — 레버리지(2배/3배 롱): 수익/손실이 배율만큼, 청산, 접속 안 한 동안의 경로 판정, 수수료, 저장, 리셋. (npm i --no-save jsdom)
+// node test/leverage.test.js — 레버리지(2배/3배 롱): 수익/손실이 배율만큼, 청산, 접속 안 한 동안의 경로 판정, 수수료, 저장. (npm i --no-save jsdom)
 const { openPage } = require('./jsdom-page');
 const errs = [];
 const dom = openPage('#coins', errs);
@@ -118,12 +118,11 @@ function scenario(id, n, kind) {
   CC().setBtcUsd(40000);
   check('비트코인 -60% → 청산', CC().pos('BTC') === null);
 
-  // ---- 리셋 / 저장 ----
+  // ---- 저장 ----
   CC().setBtcUsd(100000); open('OKC', 3, 100000);
   const saved = JSON.parse(w.localStorage.getItem('okay-casino-coins-v1'));
   check('저장소에 포지션 기록', saved._lev && saved._lev.OKC && saved._lev.OKC.lev === 3);
-  q('#reset-btn').click(); q('#reset-btn').click();
-  check('리셋: 게임머니 복구 + 포지션 삭제', bal() === 1000000 && CC().pos('OKC') === null && Object.keys(JSON.parse(w.localStorage.getItem('okay-casino-coins-v1'))._lev).length === 0);
+  check('리셋 버튼 없음', !q('#reset-btn'));
 
   // ---- 다시 열었을 때: 저장된 포지션 복원 / 접속 안 한 동안 청산 / 망가진 값 무시 ----
   const now = Date.now(), pNow = P('OKC', now);

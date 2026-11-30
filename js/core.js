@@ -3,7 +3,7 @@
   'use strict';
   var KEY = 'okay-casino-v1';
   var SCALE = 100;            // 모든 금액 100배 (v2)
-  var START = 10000 * SCALE;  // 리셋 금액 100만
+  var START = 10000 * SCALE;  // 시작 금액 100만
   var S = { v: 2, id: '', name: '플레이어', money: START, table: 0, peak: START, skip: false };
   try {
     var saved = JSON.parse(localStorage.getItem(KEY));
@@ -171,7 +171,7 @@
     function sync() {
       var mx = maxBuyin();
       input.max = mx;
-      if (mx < MIN_BUYIN) hint.textContent = '바이인은 전 재산의 80%까지인데 최소 ' + MIN_BUYIN + '은 있어야 해. 노동 탭에서 벌거나 리셋해줘.';
+      if (mx < MIN_BUYIN) hint.textContent = '바이인은 전 재산의 80%까지인데 최소 ' + MIN_BUYIN + '은 있어야 해. 노동 탭에서 벌어줘.';
       else hint.textContent = '최대 ' + fmt(mx) + ' (전 재산 ' + fmt(S.money) + '의 80%)';
       if (!touched) input.value = mx < MIN_BUYIN ? '' : Math.min(2000 * SCALE, mx);
       if (go) go.disabled = mx < MIN_BUYIN;
@@ -242,13 +242,6 @@
     });
   }
 
-  /* ---------- 리셋 (리셋 버튼 두 번 / 슬롯에서 엔터 두 번) ---------- */
-  function reset() {
-    S.money = START; S.table = 0; emit();
-    document.dispatchEvent(new CustomEvent('casino:reset'));
-    toast('게임머니 ' + fmt(START) + '으로 리셋');
-  }
-
   /* ---------- 시작/탭 ---------- */
   var games = ['blackjack', 'holdem', 'roulette', 'slots', 'coins', 'online', 'work', 'ranking'];
   function show(tab) {
@@ -267,21 +260,10 @@
   function start() {
     var nameEl = document.getElementById('player-name');
     var balEl = document.getElementById('balance');
-    var resetBtn = document.getElementById('reset-btn');
     nameEl.value = S.name;
     nameEl.addEventListener('change', function () {
       S.name = (nameEl.value.trim() || '플레이어').slice(0, 10);
       nameEl.value = S.name; emit();
-    });
-    var armed = false, armTimer;
-    resetBtn.addEventListener('click', function () {
-      if (!armed) {
-        armed = true; resetBtn.textContent = '한 번 더';
-        armTimer = setTimeout(function () { armed = false; resetBtn.textContent = '리셋'; }, 2500);
-        return;
-      }
-      clearTimeout(armTimer); armed = false; resetBtn.textContent = '리셋';
-      reset();
     });
     listeners.push(function () { balEl.textContent = fmt(S.money); });
     document.getElementById('tabs').addEventListener('click', function (e) {
@@ -295,7 +277,6 @@
 
   window.Casino = {
     start: start,
-    reset: reset,
     scale: SCALE,
     money: function () { return S.money; },
     add: function (n) {

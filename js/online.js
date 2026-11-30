@@ -617,7 +617,6 @@
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done, function () { C.toast('방 코드: ' + code); });
     else C.toast('방 코드: ' + code);
   });
-  document.addEventListener('casino:reset', function () { if (role) location.reload(); });
   window.addEventListener('beforeunload', function () { if (role === 'host' && channel) { try { send({ t: 'bye' }); } catch (e) {} } });
 
   // 초대 링크(?room=ABCD)로 들어오면 온라인 탭을 열고 코드를 채운다

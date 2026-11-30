@@ -374,10 +374,6 @@
   });
 
   C.onChange(render);
-  document.addEventListener('casino:reset', function () {
-    COINS.forEach(function (c) { W[c.id] = { sats: 0, cost: 0 }; delete L[c.id]; });
-    save(); allSell = false; amountEl.value = ''; say(''); render();
-  });
   checkAll();     // 접속 안 한 동안 청산됐는지 확인
   render();
 

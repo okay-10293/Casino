@@ -51,6 +51,16 @@
     window.addEventListener('pagehide', flush);
     setTimeout(flush, 1500);
 
+    // 운영자 보너스(casino_claim)가 있으면 한 번만 받아서 지갑에 넣는다 (접속 중이면 15초 안에 들어옴)
+    function claim() {
+      if (!sb) return;
+      sb.rpc('casino_claim', { p_player_id: session.player_id }).then(function (r) {
+        var n = r && !r.error ? Number(r.data) : 0;
+        if (n > 0) { C.add(n); C.toast('보너스 +' + C.fmt(n) + ' 지급됐어'); }
+      }, function () {});
+    }
+    setTimeout(claim, 1200); setInterval(claim, 15000);
+
     var armed = false, armTimer;
     if (out) out.addEventListener('click', function () {
       if (!armed) {

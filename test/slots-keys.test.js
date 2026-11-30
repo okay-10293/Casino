@@ -1,4 +1,4 @@
-// node test/slots-keys.test.js — 슬롯: 스페이스 스핀, 베팅 100만 고정, 돈 부족, 엔터 두 번 리셋 (npm i --no-save jsdom)
+// node test/slots-keys.test.js — 슬롯: 스페이스 스핀, 베팅 100만 고정, 돈 부족, 리셋 없음 (npm i --no-save jsdom)
 const { openPage, sleep } = require('./jsdom-page');
 const errs = [];
 const dom = openPage('#slots', errs);
@@ -21,23 +21,19 @@ const toast = () => q('#toast').textContent;
   const after = bal();
   check('베팅 100만이 정산됨 (꽝이면 0, 당첨이면 100만 이상 배수)', after === 0 || after % 1000000 === 0 || after % 2000000 === 0);
 
-  // 돈 부족: 잔액을 999,999로 만들기 (리셋 후 -1)
-  enter(); enter(); await sleep(20);
-  check('엔터 두 번 → 리셋 1,000,000', bal() === 1000000);
-  w.Casino.add(-1);
+  // 돈 부족: 잔액을 999,999로 만들기
+  w.Casino.add(999999 - bal());
   const before = bal();
+  check('잔액 999,999', before === 999999);
   space(); await sleep(60);
   check('돈 부족: 안 돌아감 + "돈이 부족해요"', bal() === before && msg() === '돈이 부족해요' && /돈이 부족해요/.test(toast()));
   space(); await sleep(60);
   check('다시 눌러도 안 돌아감', bal() === before);
 
-  // 엔터 한 번은 리셋 안 됨
-  enter(); await sleep(700);
-  check('엔터 한 번은 리셋 안 됨 (600ms 지나면 무효)', bal() === before);
-  enter(); await sleep(700); enter();
-  check('엔터 사이가 길면 리셋 안 됨', bal() === before);
-  enter(); await sleep(20);
-  check('엔터 빠르게 두 번 → 리셋', bal() === 1000000);
+  // 엔터는 더 이상 리셋하지 않음
+  enter(); enter(); await sleep(40);
+  check('엔터 두 번을 눌러도 잔액 그대로 (리셋 없음)', bal() === before);
+  check('리셋 버튼 없음', !q('#reset-btn'));
 
   // 입력창에서는 무시
   const inp = q('#player-name'); w.Casino.add(-1); const b2 = bal();

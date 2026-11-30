@@ -34,7 +34,7 @@
     '</div>' +
     '<div class="panel"><div class="bet-line"><span>베팅</span><b>' + C.fmt(SLOT_BET) + '</b></div>' +
     '<div class="actions"><button type="button" class="primary" data-pull>스핀</button></div>' +
-    '<p class="rule">키보드: 스페이스 = 스핀 · 엔터 두 번 = 리셋</p></div>' +
+    '<p class="rule">키보드: 스페이스 = 스핀</p></div>' +
     '<table class="paytable"><caption>배당표 (베팅금 배수)</caption><tbody>' +
     SYMS.slice().reverse().map(function (x) { return '<tr><td>' + x.s + ' ' + x.s + ' ' + x.s + '</td><td>x' + x.m + '</td></tr>'; }).join('') +
     '<tr><td>🍒 두 개</td><td>x' + TWO_CHERRY + '</td></tr></tbody></table>';
@@ -79,12 +79,11 @@
     msgEl.textContent = pay ? (mult >= 30 ? '잭팟! ' : '당첨! ') + '+' + C.fmt(pay - b) + ' (x' + mult + ')' : '꽝, -' + C.fmt(b);
     msgEl.classList.toggle('win', pay > 0);
     busy = false; pull.textContent = '스핀';
-    if (C.money() < SLOT_BET) C.toast('게임머니가 바닥났어. 노동 탭에서 벌거나 위의 리셋을 눌러줘');
+    if (C.money() < SLOT_BET) C.toast('게임머니가 바닥났어. 노동 탭에서 벌어줘');
   }
   pull.addEventListener('click', spin);
 
-  /* ---------- 키보드: 스페이스 = 스핀, 엔터 두 번 = 리셋 (슬롯 탭이 열려 있을 때만) ---------- */
-  var lastEnter = 0;
+  /* ---------- 키보드: 스페이스 = 스핀 (슬롯 탭이 열려 있을 때만) ---------- */
   function typing(e) {
     var t = e.target, tag = t && t.tagName;
     return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable);
@@ -94,15 +93,6 @@
     if (e.code === 'Space' || e.key === ' ') {
       e.preventDefault();               // 페이지 스크롤, 포커스된 버튼의 중복 클릭 방지
       if (!e.repeat) spin();
-    } else if (e.key === 'Enter') {
-      e.preventDefault();               // 포커스된 버튼이 눌리는 것 방지
-      if (e.repeat) return;
-      var now = Date.now();
-      if (now - lastEnter <= 600) {
-        lastEnter = 0;
-        if (busy) C.toast('돌아가는 중에는 리셋할 수 없어요');
-        else { msgEl.classList.remove('win'); C.reset(); }
-      } else { lastEnter = now; C.toast('엔터를 한 번 더 누르면 리셋돼요'); }
     }
   });
   document.addEventListener('keyup', function (e) {   // Firefox: 스페이스 keyup이 버튼 클릭을 일으키는 것 방지

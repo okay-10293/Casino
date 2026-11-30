@@ -1,4 +1,4 @@
-// node test/coins.test.js — 코인 탭: 가상 코인 시세(결정성/성격), 매수/매도/손익/수수료, 비트코인 실시간, 이전 저장값 이어받기, 리셋. (npm i --no-save jsdom)
+// node test/coins.test.js — 코인 탭: 가상 코인 시세(결정성/성격), 매수/매도/손익/수수료, 비트코인 실시간, 이전 저장값 이어받기. (npm i --no-save jsdom)
 const { openPage } = require('./jsdom-page');
 const errs = [];
 const dom = openPage('#coins', errs);
@@ -109,13 +109,12 @@ const CC = () => w.CasinoCoins;
   CC().setBtcUsd(110000);
   check('비트코인 가격 상승 → 이익', q('#g-coins [data-pl]').classList.contains('up'));
 
-  // ---- 올인 → 리셋하면 모든 코인 초기화 ----
+  // ---- 올인 매수 + 저장, 리셋 버튼은 없음 ----
   q('#g-coins [data-p="100"]').click(); q('#g-coins [data-go]').click();
   check('올인 매수: 잔액 0', bal() === 0);
-  q('#reset-btn').click(); q('#reset-btn').click();
-  check('리셋: 게임머니 1,000,000 + 모든 코인 0', bal() === 1000000 && ALL.every(id => CC().state(id).sats === 0));
+  check('리셋 버튼 없음', !q('#reset-btn'));
   const saved = JSON.parse(w.localStorage.getItem('okay-casino-coins-v1'));
-  check('저장 확인(localStorage)', saved.BTC.sats === 0 && saved.LUN.sats === 0);
+  check('저장 확인(localStorage)', saved.BTC.sats === CC().state('BTC').sats);
 
   // ---- 예전 비트코인 탭 저장값 이어받기 + 옛 주소(#bitcoin) ----
   const mig = openPage('#bitcoin', errs, { 'okay-casino-btc-v1': JSON.stringify({ sats: 123456, cost: 777000 }) });
