@@ -243,7 +243,7 @@
   }
 
   /* ---------- 시작/탭 ---------- */
-  var games = ['blackjack', 'holdem', 'stud', 'roulette', 'slots', 'coins', 'online', 'work', 'ranking'];
+  var games = ['blackjack', 'holdem', 'stud', 'roulette', 'slots', 'coins', 'online', 'work', 'transfer', 'ranking'];
   function show(tab) {
     if (tab === 'bitcoin') tab = 'coins';   // 예전 주소(#bitcoin)
     if (games.indexOf(tab) < 0) tab = 'blackjack';
