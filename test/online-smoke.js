@@ -23,6 +23,7 @@ const srv = http.createServer((req, res) => {
       const real = Storage.prototype.getItem, set = Storage.prototype.setItem, pre = 'p' + i + ':';
       Storage.prototype.getItem = function (k) { return real.call(this, pre + k); };
       Storage.prototype.setItem = function (k, v) { return set.call(this, pre + k, v); };
+      set.call(localStorage, pre + 'okay-casino-session', JSON.stringify({ username: 'tester' + i, player_id: '00000000-0000-4000-8000-00000000000' + (i + 1) }));   // 로그인된 상태
     }, i);
     pg.on('pageerror', e => errs.push(names[i] + ': ' + e.message));
     await pg.goto(url + '#online'); await pg.waitForSelector('#g-online [data-create]');

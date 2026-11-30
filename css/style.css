@@ -340,3 +340,14 @@ button.ghost { min-height: 40px; }
 .lev-pos { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--brass); border-radius: 10px; background: var(--bg); }
 .lev-pos > b { font-size: 15px; overflow-wrap: anywhere; }
 .lev-pos .btc-hold small { overflow-wrap: anywhere; }
+
+/* 계정: 로그인 전에는 게임 화면을 숨기고 로그인 창만 보여준다 */
+.acct { display: inline-flex; align-items: center; gap: 4px; }
+.acct b { font-size: 13px; color: var(--brass); max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.locked header.top, html.locked nav.tabs, html.locked main, html.locked .howto, html.locked .foot { display: none; }
+#auth { position: fixed; inset: 0; z-index: 40; background: var(--bg); display: flex; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; }
+.auth-card { width: min(380px, 100%); display: flex; flex-direction: column; gap: 12px; padding: 20px; background: var(--bg-2); border: 1px solid var(--line); border-radius: 14px; }
+.auth-card .brand { text-align: center; }
+.auth-f { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.auth-f input { font: inherit; font-size: 16px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-height: 44px; }
+.auth-err { margin: 0; min-height: 1.4em; color: #ff8a80; font-size: 13px; }

@@ -12,13 +12,14 @@ function pageHtml() {
 }
 
 // 새 "브라우저 탭" 하나. 같은 프로세스의 탭끼리는 BroadcastChannel로 방 메시지를 주고받는다.
-function openPage(hash, errs, seed) {   // seed: 페이지가 뜨기 전에 localStorage에 미리 넣어 둘 값 { 키: 값 }
+const SESSION = JSON.stringify({ username: 'tester', player_id: '00000000-0000-4000-8000-000000000001' });
+function openPage(hash, errs, seed) {   // seed: 페이지가 뜨기 전에 localStorage에 미리 넣어 둘 값 { 키: 값 }. 기본으로 로그인된 상태(세션)를 넣는다. seed에 'okay-casino-session': null 을 주면 로그아웃 상태
   const vc = new VirtualConsole();
   vc.on('jsdomError', e => errs.push(e.detail || e.message));
   return new JSDOM(pageHtml(), {
     runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
     url: 'http://localhost/' + (hash || ''),
-    beforeParse(w) { w.BroadcastChannel = BroadcastChannel; Object.keys(seed || {}).forEach(k => w.localStorage.setItem(k, seed[k])); }
+    beforeParse(w) { w.BroadcastChannel = BroadcastChannel; const all = Object.assign({ 'okay-casino-session': SESSION }, seed || {}); Object.keys(all).forEach(k => { if (all[k] !== null) w.localStorage.setItem(k, all[k]); }); }
   });
 }
 module.exports = { openPage, sleep: ms => new Promise(r => setTimeout(r, ms)) };
