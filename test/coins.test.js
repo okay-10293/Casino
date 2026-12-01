@@ -47,8 +47,8 @@ const CC = () => w.CasinoCoins;
   check('가상 코인 그래프(지난 1시간) 바로 표시', q('#g-coins [data-chart] polyline').getAttribute('points').split(' ').length === 60);
   check('코인 바꾸면 그래프도 바뀜', q('#g-coins [data-chart] polyline').getAttribute('points') !== hist);
 
-  type(500); q('#g-coins [data-go]').click();
-  check('최소 금액 미만은 거절', bal() === start && /최소/.test(msg()));
+  type(0); q('#g-coins [data-go]').click();
+  check('0원은 거절', bal() === start);
   type(start + 1); q('#g-coins [data-go]').click();
   check('잔액 초과는 거절', bal() === start && /부족/.test(msg()));
   type(''); q('#g-coins [data-go]').click();

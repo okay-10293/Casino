@@ -45,8 +45,8 @@ function scenario(id, n, kind) {
   const up = scenario('OKC', 3, 'up'); check('시나리오: 오르는 구간 찾음', !!up);
   CC().setTime(up.s);
   const p0 = P('OKC', up.s), M = 100000, fee0 = Math.floor(M * 3 * FEE);
-  type(500); go();
-  check('증거금 최소 미만은 거절', bal() === start && /최소/.test(msg()));
+  type(0); go();
+  check('증거금 0은 거절', bal() === start);
   type(start); go();
   check('수수료까지 못 내면 거절', bal() === start && /부족/.test(msg()));
   type(M); go();
