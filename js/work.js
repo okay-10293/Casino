@@ -74,6 +74,45 @@
       }
     },
     {
+      id: 'cashier', icon: '🧾', name: '편의점 계산', secs: 20, label: '최대 1,000,000',
+      desc: '손님이 낸 돈에서 물건값을 뺀 거스름돈을 골라. 맞힐 때마다 60,000원, 틀리면 잠깐 멈춰.',
+      pay: function (s) { return Math.min(1000000, s.n * 60000); },
+      build: function (s, body) {
+        body.innerHTML =
+          '<div class=\"parcel\">🧾<b data-q></b></div>' +
+          '<div class=\"dest\" data-opts></div>' +
+          '<div class=\"work-count\"><b data-c>0</b>명 · <b data-p>0</b>원</div>';
+        var qEl = body.querySelector('[data-q]'), optsEl = body.querySelector('[data-opts]');
+        var c = body.querySelector('[data-c]'), p = body.querySelector('[data-p]');
+        function next() {
+          var price = (12 + C.rand(180)) * 100;                                   // 1,200 ~ 19,100원
+          var bills = [5000, 10000, 20000, 50000].filter(function (b) { return b > price; });
+          var paid = bills[C.rand(bills.length)], change = paid - price;
+          var opts = [change], deltas = [-1000, 1000, -500, 500, -100, 100, -5000, 5000, -10000, 10000], tries = 0;
+          while (opts.length < 3 && tries++ < 80) {                               // 틀린 보기는 정답에서 조금 벗어난 양수
+            var v = change + deltas[C.rand(deltas.length)];
+            if (v > 0 && opts.indexOf(v) < 0) opts.push(v);
+          }
+          for (var i = opts.length - 1; i > 0; i--) { var j = C.rand(i + 1), t = opts[i]; opts[i] = opts[j]; opts[j] = t; }
+          s.want = change;
+          qEl.setAttribute('data-price', price); qEl.setAttribute('data-paid', paid);
+          qEl.innerHTML = '물건값 ' + C.fmt(price) + '원<br>받은 돈 ' + C.fmt(paid) + '원';
+          optsEl.innerHTML = opts.map(function (v) { return '<button type=\"button\" data-v=\"' + v + '\">' + C.fmt(v) + '</button>'; }).join('');
+        }
+        function lock(on) { optsEl.querySelectorAll('button').forEach(function (b) { b.disabled = on; }); }
+        next();
+        optsEl.addEventListener('click', function (e) {
+          var b = e.target.closest('[data-v]'); if (!b || s.done || b.disabled) return;
+          if (Number(b.dataset.v) === s.want) {
+            s.n++; c.textContent = s.n; p.textContent = C.fmt(JOBS[2].pay(s)); next();
+          } else {
+            qEl.textContent = '앗, 거스름돈이 틀렸어!'; lock(true);
+            setTimeout(function () { if (!s.done) next(); }, 600);
+          }
+        });
+      }
+    },
+    {
       id: 'clean', icon: '🧹', name: '청소', secs: 20, label: '400,000',
       desc: '가만히 기다리면 끝나. 대신 보수가 적어. 끝까지 해야 받아.',
       pay: function (s, finished) { return finished ? 400000 : 0; },
