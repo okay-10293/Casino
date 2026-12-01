@@ -100,7 +100,7 @@ function scenario(id, n, kind) {
 
   // ---- 2배: 청산선은 -50% ----
   let two = null;
-  for (let k = 0; k < 200 && !two; k++) { const s = T0 + k * H, e = P('PNY', s); let mn = e, tm = s; for (let t = s; t <= s + 24 * H; t += S30) { const p = P('PNY', t); if (p < mn) { mn = p; tm = t; } } if (mn <= e * 0.62 && mn >= e * 0.55) two = { s, e, tm }; }
+  for (let k = 0; k < 1500 && !two; k++) { const s = T0 + k * H, e = P('PNY', s); let mn = e, tm = s; for (let t = s; t <= s + 24 * H; t += S30) { const p = P('PNY', t); if (p < mn) { mn = p; tm = t; } } if (mn <= e * 0.62 && mn >= e * 0.55) two = { s, e, tm }; }
   check('시나리오: 38~45% 하락(3배면 청산, 2배는 생존)', !!two);
   CC().setTime(two.s); open('PNY', 2, 100000);
   CC().setTime(two.tm);
