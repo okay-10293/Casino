@@ -1,5 +1,5 @@
 // node test/bank.test.js — 송금·대출 화면: 두 사람(lee=빌려주는 사람, bae=빌리는 사람)이 실제 화면으로 돈 보내기/대출 제안/수락/상환/거절/취소를 한다.
-// 서버는 SQL 함수(casino_bank_*)와 같은 규칙의 메모리 가짜 서버. (npm i --no-save jsdom)
+// 서버는 SQL 함수(casino_bank_*)와 같은 규칙의 메모리 가짜 서버: 이자는 수락한 순간부터 6시간마다 남은 빚에 복리. db.t 로 시간을 흘려보낸다. (npm i --no-save jsdom)
 const { openPage, sleep } = require('./jsdom-page');
 const assert = require('assert');
 const errs = [], fails = [];
@@ -7,7 +7,13 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log('  ✗'
 
 const PID = { lee: '00000000-0000-4000-8000-00000000000a', bae: '00000000-0000-4000-8000-00000000000b' };
 const SEC = { lee: '00000000-0000-4000-8000-0000000000a1', bae: '00000000-0000-4000-8000-0000000000b1' };
-const db = { mail: [], loans: [], seq: 1, lid: 1, names: { lee: 'lee', bae: 'bae' } };
+const H6 = 6 * 3600e3;
+const db = { mail: [], loans: [], seq: 1, lid: 1, t: 0 };      // t: 가짜 현재 시각(ms)
+function accrue(l) {                                              // 6시간 단위 복리 (실제 SQL의 casino__accrue와 같은 계산)
+  const k = Math.floor((db.t - l.accAt) / H6);
+  if (k <= 0 || l.rate <= 0 || l.balance <= 0) return { balance: l.balance, accAt: l.accAt };
+  return { balance: Math.min(Math.floor(l.balance * Math.pow(1 + l.rate / 100, k) + 1e-6), 1e12), accAt: l.accAt + k * H6 };
+}
 const who = secret => Object.keys(SEC).find(u => SEC[u] === secret);
 function server(name, a) {
   const me = who(a.p_secret); if (!me) return { error: 'bad session' };
@@ -21,14 +27,13 @@ function server(name, a) {
     if (!amountOk(a.p_amount)) return { error: 'bad amount' }; if (!(a.p_rate >= 0 && a.p_rate <= 100)) return { error: 'bad rate' };
     const t = other(a.p_to); if (!t) return { error: 'no user' }; if (t === me) return { error: 'self' };
     if (db.loans.filter(l => l.lender === me && l.status === 'offered').length >= 10) return { error: 'too many' };
-    const total = a.p_amount + Math.floor(a.p_amount * a.p_rate / 100);
-    const l = { id: 'loan-' + db.lid++, lender: me, borrower: t, lender_name: me, borrower_name: t, principal: a.p_amount, rate: a.p_rate, total, repaid: 0, status: 'offered' };
-    db.loans.push(l); return { ok: true, id: l.id, total, to: t };
+    const l = { id: 'loan-' + db.lid++, lender: me, borrower: t, lender_name: me, borrower_name: t, principal: a.p_amount, rate: a.p_rate, balance: a.p_amount, accAt: 0, repaid: 0, status: 'offered' };
+    db.loans.push(l); return { ok: true, id: l.id, to: t };
   }
   const loan = db.loans.find(l => l.id === a.p_loan);
   if (name === 'casino_bank_respond') {
     if (!loan || loan.borrower !== me || loan.status !== 'offered') return { error: 'not available' };
-    if (a.p_accept) { loan.status = 'active'; db.mail.push({ id: db.seq++, to: me, kind: 'loan_in', amount: loan.principal, from_name: loan.lender_name, claimed: false }); return { ok: true, accepted: true, principal: loan.principal, total: loan.total }; }
+    if (a.p_accept) { loan.status = 'active'; loan.balance = loan.principal; loan.accAt = db.t; db.mail.push({ id: db.seq++, to: me, kind: 'loan_in', amount: loan.principal, from_name: loan.lender_name, claimed: false }); return { ok: true, accepted: true, principal: loan.principal, rate: loan.rate }; }
     loan.status = 'declined'; db.mail.push({ id: db.seq++, to: loan.lender, kind: 'refund', amount: loan.principal, from_name: loan.borrower_name, claimed: false }); return { ok: true, accepted: false };
   }
   if (name === 'casino_bank_cancel') {
@@ -37,13 +42,14 @@ function server(name, a) {
   }
   if (name === 'casino_bank_repay') {
     if (!loan || loan.borrower !== me || loan.status !== 'active') return { error: 'not available' };
-    const left = loan.total - loan.repaid; if (!amountOk(a.p_amount) || a.p_amount > left) return { error: 'bad amount', remaining: left };
-    loan.repaid += a.p_amount; if (loan.repaid >= loan.total) loan.status = 'paid';
-    db.mail.push({ id: db.seq++, to: loan.lender, kind: 'repay_in', amount: a.p_amount, from_name: loan.borrower_name, claimed: false }); return { ok: true, remaining: loan.total - loan.repaid };
+    const ac = accrue(loan), pay = a.p_all ? ac.balance : a.p_amount;
+    if (!amountOk(pay) || pay > ac.balance) return { error: 'bad amount', remaining: ac.balance };
+    loan.balance = ac.balance - pay; loan.accAt = ac.accAt; loan.repaid += pay; if (loan.balance === 0) loan.status = 'paid';
+    db.mail.push({ id: db.seq++, to: loan.lender, kind: 'repay_in', amount: pay, from_name: loan.borrower_name, claimed: false }); return { ok: true, paid: pay, remaining: loan.balance };
   }
   if (name === 'casino_bank_sync') {
     const mail = db.mail.filter(m => m.to === me && !m.claimed); mail.forEach(m => { m.claimed = true; });
-    const loans = db.loans.filter(l => l.lender === me || l.borrower === me).map(l => ({ id: l.id, role: l.lender === me ? 'lender' : 'borrower', lender_name: l.lender_name, borrower_name: l.borrower_name, principal: l.principal, rate: l.rate, total: l.total, repaid: l.repaid, status: l.status })).reverse();
+    const loans = db.loans.filter(l => l.lender === me || l.borrower === me).map(l => ({ id: l.id, role: l.lender === me ? 'lender' : 'borrower', lender_name: l.lender_name, borrower_name: l.borrower_name, principal: l.principal, rate: l.rate, balance: l.status === 'active' ? accrue(l).balance : l.balance, next_at: l.status === 'active' ? new Date(Date.now() + 3 * 3600e3).toISOString() : null, repaid: l.repaid, status: l.status })).reverse();
     return { mail: mail.map(m => ({ id: m.id, kind: m.kind, amount: m.amount, from_name: m.from_name })), loans };
   }
   return null;
@@ -96,13 +102,13 @@ const sumBal = (...ps) => ps.reduce((t, p) => t + p.bal(), 0);
 
   console.log('— 대출 제안');
   L.mode('loan'); L.fill('bae', 100000, 12.5);
-  check(/112,500/.test(L.text('[data-preview]')) && /12,500/.test(L.text('[data-preview]')), '미리보기에 갚을 돈(원금+이자)이 계산된다');
+  check(/6시간마다 12.5%/.test(L.text('[data-preview]')) && /6시간 뒤 112,500/.test(L.text('[data-preview]')) && /하루 뒤 약 160,000|하루 뒤 약 160,1/.test(L.text('[data-preview]')) && /3일 뒤/.test(L.text('[data-preview]')), '미리보기에 6시간마다 복리로 불어나는 금액(6시간 뒤, 하루 뒤, 3일 뒤)이 계산된다');
   L.fill('bae', 100000, 150); await L.go(false); check(/0~100/.test(L.text('[data-msg]')), '이자율이 100%를 넘으면 안내한다');
   L.fill('bae', 100000, 12.5); await L.go();
   check(L.bal() === l0 - 150000, '제안한 돈은 맡겨져서 내 지갑에서 빠진다');
   check(/제안 중/.test(L.text('[data-credits]')) && /수락을 기다리는/.test(L.text('[data-credits]')), '내 화면에 "제안 중"으로 보인다');
   await B.sync();
-  check(!B.q('[data-offers-p]').hidden && /lee/.test(B.text('[data-offers]')) && /100,000/.test(B.text('[data-offers]')) && /12.5%/.test(B.text('[data-offers]')) && /112,500/.test(B.text('[data-offers]')), '빌리는 사람에게 제안(금액, 이자율, 갚을 돈)이 보인다');
+  check(!B.q('[data-offers-p]').hidden && /lee/.test(B.text('[data-offers]')) && /100,000/.test(B.text('[data-offers]')) && /6시간마다 12.5% 복리/.test(B.text('[data-offers]')) && /6시간 뒤 112,500/.test(B.text('[data-offers]')), '빌리는 사람에게 제안(금액, 6시간마다 이자율, 불어나는 금액)이 보인다');
   check(B.d.querySelector('#tabs [data-tab=bank] .badge') && B.d.querySelector('#tabs [data-tab=bank] .badge').textContent === '1', '탭에 받은 제안 개수(1)가 표시된다');
   check(/새 대출 제안|대출 제안/.test(B.toast()), '제안이 오면 알림이 뜬다');
   check(B.bal() === b0 + 50000, '수락 전에는 돈이 안 들어온다');
@@ -110,23 +116,33 @@ const sumBal = (...ps) => ps.reduce((t, p) => t + p.bal(), 0);
   console.log('— 수락 → 빚');
   [...B.q('[data-offers]').querySelectorAll('button')].find(b => b.textContent === '수락').click(); await sleep(200);
   check(B.bal() === b0 + 150000, '수락하면 대출금이 지갑에 들어온다');
-  check(/lee에게/.test(B.text('[data-debts]')) && /112,500/.test(B.text('[data-debts]')) && /빚/.test(B.text('[data-debts]')), '"lee에게 112,500 빚"으로 적힌다');
-  check(B.text('[data-owe]') === '112,500' && B.q('[data-offers-p]').hidden && !B.d.querySelector('#tabs [data-tab=bank] .badge'), '갚아야 할 돈 합계가 112,500이고 제안 칸/표시는 사라진다');
+  check(/lee에게/.test(B.text('[data-debts]')) && /100,000/.test(B.text('[data-debts]')) && /빚/.test(B.text('[data-debts]')), '"lee에게 100,000 빚"으로 적힌다 (수락 직후엔 이자가 아직 안 붙음)');
+  check(/6시간마다 12.5% 복리/.test(B.text('[data-debts]')) && /다음 이자/.test(B.text('[data-debts]')) && /112,500/.test(B.q('[data-debts] [data-next]').textContent), '이자 방식과 다음 이자 시각/금액이 같이 보인다');
+  check(B.text('[data-owe]') === '100,000' && B.q('[data-offers-p]').hidden && !B.d.querySelector('#tabs [data-tab=bank] .badge'), '갚아야 할 돈 합계가 100,000이고 제안 칸/표시는 사라진다');
   await L.sync();
-  check(/bae/.test(L.text('[data-credits]')) && /112,500/.test(L.text('[data-credits]')) && /빚 있음/.test(L.text('[data-credits]')), '빌려준 사람 화면에 "bae 님이 나에게 112,500 빚 있음"이 적힌다');
-  check(L.text('[data-owed]') === '112,500', '받을 돈 합계가 112,500이다');
+  check(/bae/.test(L.text('[data-credits]')) && /100,000/.test(L.text('[data-credits]')) && /빚 있음/.test(L.text('[data-credits]')), '빌려준 사람 화면에 "bae 님이 나에게 100,000 빚 있음"이 적힌다');
+  check(L.text('[data-owed]') === '100,000', '받을 돈 합계가 100,000이다');
+
+  console.log('— 6시간마다 복리');
+  db.t += H6 - 60e3; await B.sync(); check(B.text('[data-owe]') === '100,000', '6시간이 안 지났으면 빚은 그대로다');
+  db.t += 2 * 60e3; await B.sync(); await L.sync();
+  check(B.text('[data-owe]') === '112,500' && /lee에게\s*112,500/.test(B.text('[data-debts]')), '6시간이 지나면 12.5%가 붙어 빚이 112,500이 된다');
+  check(L.text('[data-owed]') === '112,500', '빌려준 사람 화면의 받을 돈도 112,500으로 늘어난다');
+  await B.sync(); check(B.text('[data-owe]') === '112,500', '여러 번 동기화해도 이자가 중복으로 붙지 않는다');
 
   console.log('— 상환');
   const inp = B.q('[data-debts] input');
   inp.value = 50000; [...B.q('[data-debts]').querySelectorAll('button')].find(b => b.textContent === '갚기').click(); await sleep(200);
   check(B.bal() === b0 + 100000, '50,000을 갚으면 내 지갑에서 빠진다');
-  check(/62,500/.test(B.text('[data-debts]')) && B.text('[data-owe]') === '62,500', '남은 빚이 62,500으로 줄어든다');
+  check(/62,500/.test(B.text('[data-debts]')) && B.text('[data-owe]') === '62,500', '112,500에서 50,000을 갚으면 남은 빚이 62,500으로 줄어든다');
   await L.sync();
   check(L.bal() === l0 - 150000 + 50000 && /62,500/.test(L.text('[data-credits]')), '빌려준 사람은 갚은 돈을 받고 남은 금액이 줄어든다');
+  db.t += H6 + 60e3; await B.sync();
+  check(B.text('[data-owe]') === '70,312', '남은 빚 62,500에 다시 6시간 복리가 붙어 70,312가 된다 (원래 금액 기준이 아님)');
   const inp2 = B.q('[data-debts] input'); inp2.value = 999999999; [...B.q('[data-debts]').querySelectorAll('button')].find(b => b.textContent === '갚기').click(); await sleep(100);
   check(/남은 빚/.test(B.toast()) && B.bal() === b0 + 100000, '남은 빚보다 많이 갚으려 하면 막는다');
   [...B.q('[data-debts]').querySelectorAll('button')].find(b => b.textContent === '전부').click(); await sleep(200);
-  check(B.bal() === b0 + 100000 - 62500 && /다 갚았어/.test(B.toast()), '"전부"로 남은 빚을 한 번에 갚는다');
+  check(B.bal() === b0 + 100000 - 70312 && /다 갚았어/.test(B.toast()), '"전부"로 그 순간의 빚(70,312)을 한 번에 갚는다');
   check(/빚이 없어/.test(B.text('[data-debts]')) && B.text('[data-owe]') === '0' && /다 갚음/.test(B.text('[data-hist]')), '빚이 사라지고 최근 기록에 "다 갚음"이 남는다');
   await L.sync();
   check(L.text('[data-owed]') === '0' && /다 갚음/.test(L.text('[data-hist]')), '빌려준 사람 화면도 정리된다');
@@ -143,8 +159,8 @@ const sumBal = (...ps) => ps.reduce((t, p) => t + p.bal(), 0);
 
   console.log('— 돈 보존 / 안전');
   check(sumBal(L, B) === start, '두 사람 지갑 합계가 처음과 같다 (이자는 한쪽에서 다른 쪽으로 옮겨갈 뿐: lee ' + L.bal() + ', bae ' + B.bal() + ')');
-  check(L.bal() === l0 - 50000 + 12500 && B.bal() === b0 + 50000 - 12500, '이자 12,500은 빌려준 사람이 가져가고 빌린 사람이 낸다');
-  db.loans.push({ id: 'evil', lender: 'lee', borrower: 'bae', lender_name: '<img src=x onerror=alert(1)>', borrower_name: 'bae', principal: 1000, rate: 0, total: 1000, repaid: 0, status: 'active' });
+  check(L.bal() === l0 - 50000 - 100000 + 50000 + 70312 && B.bal() === b0 + 50000 + 100000 - 50000 - 70312, '이자(총 29,688)는 빌려준 사람이 가져가고 빌린 사람이 낸다');
+  db.loans.push({ id: 'evil', lender: 'lee', borrower: 'bae', lender_name: '<img src=x onerror=alert(1)>', borrower_name: 'bae', principal: 1000, rate: 0, balance: 1000, accAt: db.t, repaid: 0, status: 'active' });
   await B.sync(); check(!B.q('[data-debts] img') && /<img/.test(B.text('[data-debts]')), '남이 쓴 이름에 태그가 들어 있어도 글자로만 보인다');
 
   console.log('— 비밀키 없는 예전 세션');

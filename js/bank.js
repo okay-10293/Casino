@@ -1,8 +1,9 @@
 /* 송금·대출: 다른 사람에게 돈을 주거나 빌려준다.
    - 돈 보내기: 받는 사람이 접속하면 자동으로 지갑에 들어간다.
    - 빌려주기: 빌려주는 사람이 금액과 이자율(%)을 정해 제안 → 빌리는 사람이 수락하면 빚이 된다.
-     갚을 돈 = 원금 + 원금 × 이자율 (한 번만 붙는 단순 이자). 제안한 돈은 수락/거절/취소될 때까지 맡겨져 있고(지갑에서 빠짐), 거절/취소되면 돌아온다.
-   - 빚은 나눠서 갚을 수 있고, 갚은 돈은 빌려준 사람에게 간다. 강제로 받아내는 기능은 없다(친구 사이의 약속).
+     이자는 수락한 순간부터 6시간마다 남은 빚에 이자율만큼 복리로 붙는다 (서버가 계산해서 sync 때 현재 빚을 내려준다).
+     제안한 돈은 수락/거절/취소될 때까지 맡겨져 있고(지갑에서 빠짐), 거절/취소되면 돌아온다.
+   - 빚은 나눠서 갚을 수 있고(갚은 만큼 줄고, 줄어든 빚에 다시 이자가 붙는다), 갚은 돈은 빌려준 사람에게 간다. 강제로 받아내는 기능은 없다(친구 사이의 약속).
    - 돈은 서버 우편함(casino_mail)을 거쳐 전달되고, 모든 요청은 로그인할 때 받은 개인 비밀키(CasinoAuth.secret)로 인증한다. */
 (function () {
   'use strict';
@@ -27,7 +28,7 @@
     '<div data-mode-slot></div>' +
     '<div class="field"><span>받는 사람 아이디</span><input class="txt" data-to maxlength="12" placeholder="로그인 아이디" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next"></div>' +
     '<div class="field"><span>금액</span><input class="txt" data-amt type="number" inputmode="numeric" min="' + MIN + '" step="1000" placeholder="최소 ' + C.fmt(MIN) + '" enterkeyhint="done"></div>' +
-    '<div class="field" data-rate-f hidden><span>이자율 (%)</span><input class="txt" data-rate type="number" inputmode="decimal" min="0" max="100" step="0.5" value="10" enterkeyhint="done"></div>' +
+    '<div class="field" data-rate-f hidden><span>이자율 (6시간마다 %, 복리)</span><input class="txt" data-rate type="number" inputmode="decimal" min="0" max="100" step="0.5" value="5" enterkeyhint="done"></div>' +
     '<p class="rule" data-preview></p>' +
     '<div class="actions"><button type="button" class="primary" data-go>돈 보내기</button></div>' +
     '<p class="rule bank-msg" data-msg role="status"></p></div>' +
@@ -35,7 +36,7 @@
     '<div class="panel"><h2>내 빚</h2><div data-debts></div></div>' +
     '<div class="panel"><h2>빌려준 돈</h2><div data-credits></div></div>' +
     '<div class="panel" data-hist-p hidden><h2>최근 기록 <small>(3일)</small></h2><div data-hist></div></div>' +
-    '<p class="rule">전부 가짜 게임머니야. 이자는 처음에 한 번만 붙고, 빚은 나눠서 갚을 수 있어. 안 갚아도 강제로 가져가진 않아. 친구 사이의 약속이야.</p>';
+    '<p class="rule">전부 가짜 게임머니야. 이자는 수락한 순간부터 6시간마다 남은 빚에 복리로 붙어서 시간이 지날수록 불어나. 빚은 나눠서 갚을 수 있고, 안 갚아도 강제로 가져가진 않아. 친구 사이의 약속이야.</p>';
 
   var q = function (s) { return root.querySelector(s); };
   var modeSeg = C.segmented([{ value: 'gift', label: '돈 보내기' }, { value: 'loan', label: '빌려주기' }], 'gift');
@@ -46,7 +47,15 @@
   var loans = [], busy = false, armed = null, armTimer = null;
   function setMsg(t) { msgEl.textContent = t || ''; }
   function num(v) { var n = Number(v); return isFinite(n) ? n : NaN; }
-  function totalFor(amt, rate) { return amt + Math.floor(amt * Math.round(rate * 10) / 10 / 100); }
+  var PERIOD = 6 * 3600 * 1000;      // 이자는 6시간마다, 남은 빚에 복리로
+  function grow(amt, rate, periods) { return Math.floor(amt * Math.pow(1 + Math.round(rate * 10) / 10 / 100, periods) + 1e-6); }
+  function growText(amt, rate) { return '6시간 뒤 ' + C.fmt(grow(amt, rate, 1)) + ' · 하루 뒤 약 ' + C.fmt(grow(amt, rate, 4)) + ' · 3일 뒤 약 ' + C.fmt(grow(amt, rate, 12)); }
+  function untilText(iso) {
+    var ms = Date.parse(iso) - Date.now(); if (!isFinite(ms)) return '';
+    if (ms <= 0) return '곧';
+    var m = Math.ceil(ms / 60000), h = Math.floor(m / 60); m = m % 60;
+    return (h ? h + '시간 ' : '') + (m || !h ? m + '분 ' : '') + '뒤';
+  }
 
   var ERR = {
     'no user': '그런 아이디가 없어. 상대가 쓰는 로그인 아이디를 확인해줘.',
@@ -86,8 +95,7 @@
     rateF.hidden = !loan;
     goBtn.textContent = loan ? '대출 제안 보내기' : '돈 보내기';
     if (loan && f.amt >= MIN && f.rate >= 0 && f.rate <= 100) {
-      var tot = totalFor(f.amt, f.rate);
-      prevEl.textContent = '상대가 수락하면 상대는 ' + C.fmt(f.amt) + '을 받고, 나에게 ' + C.fmt(tot) + '을 갚아야 해 (이자 ' + C.fmt(tot - f.amt) + '). 제안한 돈은 수락/거절될 때까지 맡겨져.';
+      prevEl.textContent = '상대가 수락하면 ' + C.fmt(f.amt) + '을 받고, 그 순간부터 6시간마다 ' + (Math.round(f.rate * 10) / 10) + '%씩 복리로 불어나. 갚을 돈: ' + growText(f.amt, f.rate) + '. 제안한 돈은 수락/거절될 때까지 맡겨져.';
     } else if (!loan && f.amt >= MIN) {
       prevEl.textContent = (f.to || '상대') + '에게 ' + C.fmt(f.amt) + '을 그냥 줘. 돌려받을 수 없어.';
     } else prevEl.textContent = loan ? '빌려줄 금액과 이자율을 정하면 갚을 돈이 계산돼.' : '';
@@ -112,7 +120,7 @@
     if (r.error) { setMsg(r.error === 'net' ? '서버에 연결하지 못했어. 돈은 그대로야.' : errText(r.error)); return; }
     C.add(-f.amt);                                   // 서버가 받아들인 뒤에만 내 지갑에서 뺀다
     if (f.mode === 'gift') { setMsg(r.to + '에게 ' + C.fmt(f.amt) + '을 보냈어.'); C.toast(r.to + '에게 ' + C.fmt(f.amt) + ' 보냈어'); }
-    else { setMsg(r.to + '에게 ' + C.fmt(f.amt) + ' 대출 제안을 보냈어. 수락하면 ' + C.fmt(r.total) + '을 받을 수 있어.'); C.toast('대출 제안을 보냈어'); }
+    else { setMsg(r.to + '에게 ' + C.fmt(f.amt) + ' 대출 제안을 보냈어. 수락하면 그 순간부터 6시간마다 ' + (Math.round(f.rate * 10) / 10) + '% 복리로 불어나.'); C.toast('대출 제안을 보냈어'); }
     amtEl.value = '';
     updatePreview(); sync();
   }
@@ -128,8 +136,19 @@
     parts.forEach(function (p) { d.appendChild(p[1] ? el(p[1], p[2] || null, p[0]) : document.createTextNode(p[0])); });
     return d;
   }
-  function rem(l) { return Math.max(0, Number(l.total) - Number(l.repaid)); }
-  function detail(l) { return '원금 ' + C.fmt(l.principal) + ' + 이자 ' + Number(l.rate) + '% = 총 ' + C.fmt(l.total); }
+  function rem(l) { return Math.max(0, Math.floor(Number(l.balance))); }        // 지금 시점의 빚 (서버가 이자까지 계산해서 준다)
+  function rateText(l) { return '6시간마다 ' + Number(l.rate) + '% 복리'; }
+  function detail(l) { return '원금 ' + C.fmt(l.principal) + ' · ' + rateText(l); }
+  function nextSpan(l) {            // 다음 이자 시각. 동기화할 때마다 남은 시간을 갱신한다
+    var sp = el('small', 'lr-sub'); sp.setAttribute('data-next', l.next_at || ''); sp.setAttribute('data-bal', rem(l)); sp.setAttribute('data-rate', Number(l.rate)); return sp;
+  }
+  function updateNext() {
+    root.querySelectorAll('[data-next]').forEach(function (sp) {
+      var at = sp.getAttribute('data-next'); if (!at) { sp.textContent = ''; return; }
+      var b = Number(sp.getAttribute('data-bal')), r = Number(sp.getAttribute('data-rate'));
+      sp.textContent = r > 0 ? '다음 이자 ' + untilText(at) + ' → ' + C.fmt(grow(b, r, 1)) : '이자 없음 (0%)';
+    });
+  }
   function empty(box, t) { box.appendChild(el('p', 'rule', t)); }
 
   function btn(label, cls, fn) {
@@ -140,7 +159,7 @@
   async function respond(l, accept) {
     var r = await call('casino_bank_respond', { p_loan: l.id, p_accept: accept });
     if (r.error) { C.toast(r.error === 'net' ? '서버에 연결하지 못했어' : errText(r.error)); return sync(); }
-    C.toast(accept ? C.fmt(r.principal) + '을 빌렸어. ' + l.lender_name + '에게 ' + C.fmt(r.total) + ' 갚아야 해' : '제안을 거절했어');
+    C.toast(accept ? C.fmt(r.principal) + '을 빌렸어. 지금부터 6시간마다 ' + Number(r.rate) + '% 복리야' : '제안을 거절했어');
     return sync();
   }
   async function cancel(l) {
@@ -148,15 +167,16 @@
     if (r.error) { C.toast(r.error === 'net' ? '서버에 연결하지 못했어' : errText(r.error)); return sync(); }
     C.toast('제안을 취소했어. 맡긴 돈이 돌아와'); return sync();
   }
-  async function repay(l, amt) {
+  async function repay(l, amt, all) {
     var left = rem(l);
-    if (!(amt >= 1)) { C.toast('갚을 금액을 적어줘'); return; }
-    if (amt > left) { C.toast('남은 빚은 ' + C.fmt(left) + '이야'); return; }
+    if (!all && !(amt >= 1)) { C.toast('갚을 금액을 적어줘'); return; }
+    if (!all && amt > left) { C.toast('남은 빚은 ' + C.fmt(left) + '이야 (이자가 붙어서 더 늘 수 있어)'); return; }
     if (amt > C.money()) { C.toast('지갑에 돈이 부족해. 지갑에 ' + C.fmt(C.money()) + ' 있어'); return; }
-    var r = await call('casino_bank_repay', { p_loan: l.id, p_amount: amt });
+    var r = await call('casino_bank_repay', all ? { p_loan: l.id, p_amount: 0, p_all: true } : { p_loan: l.id, p_amount: amt });
     if (r.error) { C.toast(r.error === 'net' ? '서버에 연결하지 못했어. 돈은 그대로야' : errText(r.error)); return sync(); }
-    C.add(-amt);
-    C.toast(l.lender_name + '에게 ' + C.fmt(amt) + ' 갚았어' + (r.remaining === 0 ? '. 빚을 다 갚았어!' : ' (남은 빚 ' + C.fmt(r.remaining) + ')'));
+    var paid = Number(r.paid || amt);
+    C.add(-Math.min(paid, Math.max(0, Math.floor(C.money()))));    // 전부 갚는 중에 이자가 막 붙어서 지갑보다 커져도 음수가 되지 않게
+    C.toast(l.lender_name + '에게 ' + C.fmt(paid) + ' 갚았어' + (r.remaining === 0 ? '. 빚을 다 갚았어!' : ' (남은 빚 ' + C.fmt(r.remaining) + ')'));
     return sync();
   }
 
@@ -175,14 +195,14 @@
     setBadge(offers.length);
 
     var sig = JSON.stringify(loans);
-    if (sig === lastSig) return;                    // 바뀐 게 없으면 다시 그리지 않는다 (입력 중인 값을 지우지 않게)
-    lastSig = sig;
+    if (sig === lastSig) { updateNext(); return; }
+    lastSig = sig;                                  // 바뀐 게 없으면 다시 그리지 않는다 (입력 중인 값을 지우지 않게)
 
     var ob = q('[data-offers]'); ob.innerHTML = ''; q('[data-offers-p]').hidden = !offers.length;
     offers.forEach(function (l) {
       var row = el('div', 'loan-row');
       row.appendChild(line([[l.lender_name, 'b'], [' 님이 ', null], [C.fmt(l.principal), 'b'], ['을 빌려주겠대', null]]));
-      row.appendChild(el('small', 'lr-sub', '이자 ' + Number(l.rate) + '% · 수락하면 ' + l.lender_name + '에게 ' + C.fmt(l.total) + ' 갚아야 해'));
+      row.appendChild(el('small', 'lr-sub', '수락한 순간부터 ' + rateText(l) + ' · ' + growText(l.principal, l.rate)));
       var acts = el('div', 'actions');
       acts.appendChild(btn('수락', 'primary', function () { return respond(l, true); }));
       acts.appendChild(btn('거절', '', function () { return respond(l, false); }));
@@ -194,13 +214,14 @@
     debts.forEach(function (l) {
       var row = el('div', 'loan-row');
       row.appendChild(line([[l.lender_name, 'b'], ['에게 ', null], [C.fmt(rem(l)), 'b', 'neg'], [' 빚', null]]));
-      row.appendChild(el('small', 'lr-sub', detail(l) + (Number(l.repaid) ? ' · ' + C.fmt(l.repaid) + ' 갚음' : '')));
+      row.appendChild(el('small', 'lr-sub', detail(l) + (Number(l.repaid) ? ' · 지금까지 ' + C.fmt(l.repaid) + ' 갚음' : '')));
+      row.appendChild(nextSpan(l));
       var acts = el('div', 'actions repay');
       var inp = el('input', 'txt'); inp.type = 'number'; inp.inputMode = 'numeric'; inp.min = 1; inp.step = 1000;
       inp.value = Math.min(rem(l), Math.max(0, Math.floor(C.money()))) || ''; inp.setAttribute('aria-label', '갚을 금액');
       acts.appendChild(inp);
-      acts.appendChild(btn('갚기', 'primary', function () { return repay(l, Math.floor(num(inp.value))); }));
-      acts.appendChild(btn('전부', '', function () { return repay(l, rem(l)); }));
+      acts.appendChild(btn('갚기', 'primary', function () { return repay(l, Math.floor(num(inp.value)), false); }));
+      acts.appendChild(btn('전부', '', function () { return repay(l, rem(l), true); }));
       row.appendChild(acts); db.appendChild(row);
     });
 
@@ -210,19 +231,21 @@
       var row = el('div', 'loan-row');
       if (l.status === 'offered') {
         row.appendChild(line([[l.borrower_name, 'b'], ['에게 ', null], [C.fmt(l.principal), 'b'], [' 제안 중', null]]));
-        row.appendChild(el('small', 'lr-sub', '이자 ' + Number(l.rate) + '% · 수락을 기다리는 중 · 맡긴 돈은 취소하면 돌아와'));
+        row.appendChild(el('small', 'lr-sub', rateText(l) + ' · 수락을 기다리는 중 · 맡긴 돈은 취소하면 돌아와'));
         var acts = el('div', 'actions'); acts.appendChild(btn('제안 취소', '', function () { return cancel(l); })); row.appendChild(acts);
       } else {
         row.appendChild(line([[l.borrower_name, 'b'], [' 님이 나에게 ', null], [C.fmt(rem(l)), 'b', 'pos'], [' 빚 있음', null]]));
-        row.appendChild(el('small', 'lr-sub', detail(l) + (Number(l.repaid) ? ' · ' + C.fmt(l.repaid) + ' 받음' : '')));
+        row.appendChild(el('small', 'lr-sub', detail(l) + (Number(l.repaid) ? ' · 지금까지 ' + C.fmt(l.repaid) + ' 받음' : '')));
+        row.appendChild(nextSpan(l));
       }
       cb.appendChild(row);
     });
+    updateNext();
 
     var hb = q('[data-hist]'); hb.innerHTML = ''; q('[data-hist-p]').hidden = !hist.length;
     hist.forEach(function (l) {
       var mine = l.role === 'lender', who = mine ? l.borrower_name : l.lender_name;
-      var t = l.status === 'paid' ? (mine ? who + ' 님이 ' + C.fmt(l.total) + '을 다 갚음' : who + '에게 ' + C.fmt(l.total) + '을 다 갚음')
+      var t = l.status === 'paid' ? (mine ? who + ' 님이 ' + C.fmt(l.repaid) + '을 다 갚음 (원금 ' + C.fmt(l.principal) + ')' : who + '에게 ' + C.fmt(l.repaid) + '을 다 갚음 (원금 ' + C.fmt(l.principal) + ')')
         : l.status === 'declined' ? (mine ? who + ' 님이 ' + C.fmt(l.principal) + ' 제안을 거절함' : who + ' 님의 ' + C.fmt(l.principal) + ' 제안을 거절함')
         : (mine ? who + '에게 한 ' + C.fmt(l.principal) + ' 제안을 취소함' : who + ' 님이 ' + C.fmt(l.principal) + ' 제안을 취소함');
       hb.appendChild(el('p', 'rule hist-row', t));
