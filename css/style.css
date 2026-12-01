@@ -407,3 +407,7 @@ html.locked header.top, html.locked nav.tabs, html.locked main, html.locked .how
 .loan-row .actions.repay input { flex: 1 1 120px; min-width: 0; font-size: 16px; }
 .hist-row { margin: 4px 0; overflow-wrap: anywhere; }
 #tabs .badge { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: 9px; background: var(--brass); color: #1a1405; font-size: 12px; font-weight: 800; line-height: 18px; text-align: center; }
+
+/* 노동: 짐 나르기 (꾹 누르기) — 길게 눌러도 메뉴/스크롤/선택이 생기지 않게 */
+.work-hold { touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.work-hold.holding { filter: brightness(1.2); transform: scale(0.985); }

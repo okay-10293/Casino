@@ -5,6 +5,7 @@
   var C = Casino;
   var root = document.getElementById('g-work');
   var DEST = ['서울', '부산', '제주'];
+  function heldMs(s) { return (s.heldMs || 0) + (s.holdStart ? Date.now() - s.holdStart : 0); }     // 짐 나르기: 지금까지 누르고 있던 시간
 
   var JOBS = [
     {
@@ -74,42 +75,28 @@
       }
     },
     {
-      id: 'cashier', icon: '🧾', name: '편의점 계산', secs: 20, label: '최대 1,000,000',
-      desc: '손님이 낸 돈에서 물건값을 뺀 거스름돈을 골라. 맞힐 때마다 60,000원, 틀리면 잠깐 멈춰.',
-      pay: function (s) { return Math.min(1000000, s.n * 60000); },
+      id: 'carry', icon: '🏋️', name: '짐 나르기', secs: 20, label: '최대 600,000',
+      desc: '버튼을 꾹 누르고 있기만 하면 돼. 누르는 동안 1초에 30,000원씩 쌓이고, 손을 떼면 멈춰.',
+      pay: function (s) { return Math.min(600000, Math.floor(heldMs(s) * 30 / 1000) * 1000); },
       build: function (s, body) {
+        s.heldMs = 0; s.holdStart = 0;
         body.innerHTML =
-          '<div class=\"parcel\">🧾<b data-q></b></div>' +
-          '<div class=\"dest\" data-opts></div>' +
-          '<div class=\"work-count\"><b data-c>0</b>명 · <b data-p>0</b>원</div>';
-        var qEl = body.querySelector('[data-q]'), optsEl = body.querySelector('[data-opts]');
-        var c = body.querySelector('[data-c]'), p = body.querySelector('[data-p]');
-        function next() {
-          var price = (12 + C.rand(180)) * 100;                                   // 1,200 ~ 19,100원
-          var bills = [5000, 10000, 20000, 50000].filter(function (b) { return b > price; });
-          var paid = bills[C.rand(bills.length)], change = paid - price;
-          var opts = [change], deltas = [-1000, 1000, -500, 500, -100, 100, -5000, 5000, -10000, 10000], tries = 0;
-          while (opts.length < 3 && tries++ < 80) {                               // 틀린 보기는 정답에서 조금 벗어난 양수
-            var v = change + deltas[C.rand(deltas.length)];
-            if (v > 0 && opts.indexOf(v) < 0) opts.push(v);
-          }
-          for (var i = opts.length - 1; i > 0; i--) { var j = C.rand(i + 1), t = opts[i]; opts[i] = opts[j]; opts[j] = t; }
-          s.want = change;
-          qEl.setAttribute('data-price', price); qEl.setAttribute('data-paid', paid);
-          qEl.innerHTML = '물건값 ' + C.fmt(price) + '원<br>받은 돈 ' + C.fmt(paid) + '원';
-          optsEl.innerHTML = opts.map(function (v) { return '<button type=\"button\" data-v=\"' + v + '\">' + C.fmt(v) + '</button>'; }).join('');
+          '<button type=\"button\" class=\"primary work-big work-hold\" data-hold>꾹 누르고 있어 🏋️</button>' +
+          '<div class=\"work-count\"><b data-s>0.0</b>초 · <b data-p>0</b>원</div>';
+        var btn = body.querySelector('[data-hold]'), sEl = body.querySelector('[data-s]'), pEl = body.querySelector('[data-p]');
+        function press() { if (!s.done && !s.holdStart) { s.holdStart = Date.now(); btn.classList.add('holding'); } }
+        function release() {
+          if (s.holdStart) { s.heldMs += Date.now() - s.holdStart; s.holdStart = 0; }
+          btn.classList.remove('holding');
         }
-        function lock(on) { optsEl.querySelectorAll('button').forEach(function (b) { b.disabled = on; }); }
-        next();
-        optsEl.addEventListener('click', function (e) {
-          var b = e.target.closest('[data-v]'); if (!b || s.done || b.disabled) return;
-          if (Number(b.dataset.v) === s.want) {
-            s.n++; c.textContent = s.n; p.textContent = C.fmt(JOBS[2].pay(s)); next();
-          } else {
-            qEl.textContent = '앗, 거스름돈이 틀렸어!'; lock(true);
-            setTimeout(function () { if (!s.done) next(); }, 600);
-          }
-        });
+        function show() { sEl.textContent = (heldMs(s) / 1000).toFixed(1); pEl.textContent = C.fmt(JOBS[2].pay(s)); }
+        btn.addEventListener('pointerdown', function (e) { if (e.button > 0) return; e.preventDefault(); press(); });
+        ['pointerup', 'pointercancel', 'pointerleave', 'blur'].forEach(function (t) { btn.addEventListener(t, release); });
+        btn.addEventListener('keydown', function (e) { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) press(); } });
+        btn.addEventListener('keyup', function (e) { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); release(); } });
+        btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });       // 꾹 누를 때 뜨는 메뉴 막기
+        var timer = setInterval(show, 100);
+        s.cleanup = function () { clearInterval(timer); };
       }
     },
     {
