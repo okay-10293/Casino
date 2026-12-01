@@ -20,6 +20,11 @@ function hookRpc(w) {
       if (!x || x.pass !== a.p_password) return ok({ error: 'bad login' });
       return ok({ username: a.p_username, player_id: x.player_id, name: x.name, money: x.money, peak: x.peak });
     }
+    if (name === 'casino_secret') {
+      const x = accounts[a.p_username];
+      if (!x || x.pass !== a.p_password) return ok({ error: 'bad login' });
+      return ok({ secret: x.secret = x.secret || ('00000000-0000-4000-8000-' + String(Object.keys(accounts).indexOf(a.p_username) + 1).padStart(12, '0')) });
+    }
     if (name === 'casino_save') { Object.values(accounts).forEach(x => { if (x.player_id === a.p_player_id) x.save = a.p_data; }); return ok(null); }
     if (name === 'casino_load') { const x = Object.values(accounts).find(x => x.player_id === a.p_player_id); return ok(x ? x.save : null); }
     return ok(null);
@@ -67,6 +72,7 @@ async function fillAndGo(w, mode, u, p) {
   assert.strictEqual(acc.money, 2500000);
   const ses = JSON.parse(w.localStorage.getItem('okay-casino-session'));
   assert.strictEqual(ses.username, 'eunhyuk');
+  assert(/^[0-9a-f-]{36}$/.test(ses.secret || ''), '가입하면 송금·대출용 비밀키도 세션에 저장된다');
   console.log('OK 가입 + 기존 진행 이어받기');
 
   // 4) 같은 아이디 재가입 거부 / 틀린 비밀번호
@@ -87,6 +93,8 @@ async function fillAndGo(w, mode, u, p) {
 
   w = await loadPage(errs, { 'okay-casino-session': null });   // 새 기기(빈 저장소)
   assert.strictEqual(await fillAndGo(w, 'login', 'eunhyuk', 'pw1234'), '');
+  assert(/^[0-9a-f-]{36}$/.test(JSON.parse(w.localStorage.getItem('okay-casino-session')).secret || ''), '로그인하면 비밀키를 받아 저장한다');
+  assert.strictEqual(w.CasinoAuth.secret, null, '새로고침 전(로그인 창 상태)에는 아직 비밀키가 노출되지 않는다');
   const st = JSON.parse(w.localStorage.getItem('okay-casino-v1')), cn = JSON.parse(w.localStorage.getItem('okay-casino-coins-v1'));
   assert.strictEqual(st.money, 3277000); assert.strictEqual(st.id, acc.player_id); assert.strictEqual(st.skip, true);
   assert.strictEqual(JSON.stringify(cn.BTC), JSON.stringify(coins.BTC));

@@ -390,3 +390,20 @@ html.locked header.top, html.locked nav.tabs, html.locked main, html.locked .how
 .bust-box .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .bust-box .actions button { flex: 1 1 140px; }
 .bust-box .ghost { align-self: center; margin-top: 4px; }
+
+/* 송금·대출 */
+.bank-sums { display: flex; gap: 8px; text-align: center; }
+.bank-sums > div { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bank-sums small { color: var(--muted); font-size: 12px; }
+.bank-sums b { font-size: 17px; overflow-wrap: anywhere; }
+.bank-sums .neg, .loan-row .neg { color: #ff8a80; }
+.bank-sums .pos, .loan-row .pos { color: #7ee2a8; }
+.bank-msg { min-height: 1.4em; }
+.loan-row { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; border-top: 1px solid var(--line); }
+.loan-row:first-child { border-top: 0; }
+.loan-row .lr-main { line-height: 1.5; overflow-wrap: anywhere; }
+.loan-row .lr-sub { color: var(--muted); overflow-wrap: anywhere; }
+.loan-row .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.loan-row .actions.repay input { flex: 1 1 120px; min-width: 0; font-size: 16px; }
+.hist-row { margin: 4px 0; overflow-wrap: anywhere; }
+#tabs .badge { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: 9px; background: var(--brass); color: #1a1405; font-size: 12px; font-weight: 800; line-height: 18px; text-align: center; }

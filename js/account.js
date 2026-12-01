@@ -21,7 +21,8 @@
 
   var session = jget(SESSION_KEY);
   if (!session || typeof session.username !== 'string' || !ID_RE.test(session.player_id || '')) session = null;
-  window.CasinoAuth = { ready: !!session, username: session ? session.username : null };
+  // secret: 송금/대출 요청을 인증하는 개인 비밀키. 비밀번호로 로그인할 때만 받는다 (예전에 로그인한 세션에는 없어서 다시 로그인해야 한다)
+  window.CasinoAuth = { ready: !!session, username: session ? session.username : null, secret: session && ID_RE.test(session.secret || '') ? session.secret : null };
 
   /* ====================== 로그인 한 상태: 저장 + 로그아웃 ====================== */
   function loggedIn() {
@@ -121,10 +122,13 @@
     if (/bad login/.test(m)) return '아이디나 비밀번호가 틀렸어.';
     return '서버에 연결하지 못했어. 잠시 뒤에 다시 해봐.';
   }
-  function enter(acct, state, coins) {
+  async function getSecret(u, p) {
+    try { var r = await sb.rpc('casino_secret', { p_username: u, p_password: p }); return r && r.data && r.data.secret ? String(r.data.secret) : null; } catch (e) { return null; }
+  }
+  function enter(acct, state, coins, secret) {
     jset(STATE_KEY, state);
     if (coins) jset(COINS_KEY, coins); else { try { localStorage.removeItem(COINS_KEY); } catch (e) {} }
-    jset(SESSION_KEY, { username: acct.username, player_id: acct.player_id });
+    jset(SESSION_KEY, { username: acct.username, player_id: acct.player_id, secret: secret || null });
     location.reload();
   }
   function stateFrom(acct, s) {
@@ -136,11 +140,11 @@
     var r = await sb.rpc('casino_login', { p_username: u, p_password: p });
     if (r.error) throw r.error;
     if (!r.data || r.data.error) throw new Error(r.data ? r.data.error : 'login');
-    var acct = r.data;
+    var acct = r.data, secret = await getSecret(u, p);
     var l = await sb.rpc('casino_load', { p_player_id: acct.player_id });
     var blob = (!l.error && l.data && l.data.state) ? l.data : null;
-    if (blob) enter(acct, stateFrom(acct, blob.state), blob.coins);
-    else enter(acct, stateFrom(acct, { money: acct.money, peak: acct.peak, name: acct.name }), null);
+    if (blob) enter(acct, stateFrom(acct, blob.state), blob.coins, secret);
+    else enter(acct, stateFrom(acct, { money: acct.money, peak: acct.peak, name: acct.name }), null, secret);
   }
   async function signup(u, p) {
     var local = jget(STATE_KEY), carry = local && typeof local.money === 'number';
@@ -154,8 +158,8 @@
       r = await sb.rpc('casino_signup', { p_username: u, p_password: p, p_player_id: id, p_name: name, p_money: money });
     }
     if (r.error) throw r.error;
-    var acct = r.data;
-    enter(acct, { v: 2, id: acct.player_id, name: name, money: money, table: 0, peak: Math.max(money, carry ? Math.floor(local.peak || 0) : 0), skip: !!(local && local.skip) }, coins);
+    var acct = r.data, secret = await getSecret(u, p);
+    enter(acct, { v: 2, id: acct.player_id, name: name, money: money, table: 0, peak: Math.max(money, carry ? Math.floor(local.peak || 0) : 0), skip: !!(local && local.skip) }, coins, secret);
   }
 
   async function submit() {
