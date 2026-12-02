@@ -18,19 +18,19 @@
   var VOL_MULT = 5;           // 모든 코인의 변동폭 배수 (가상 코인은 vol/mag, 비트코인은 처음 본 가격 대비 변동)
   var btcAnchor = 0;          // 비트코인: 처음 본 실제 가격(USD). 이 가격 대비 오르내림을 VOL_MULT배로 키워서 보여준다
 
-  /* base: 기준 가격(게임머니), vol: 변동폭, ev: 30분마다 급등/급락이 터질 확률, mag: 급변 크기, crash: 급변이 급락일 확률 */
+  /* base: 기준 가격(게임머니), vol: 변동폭, ep: 급등/급락 판정 주기(ms, 코인마다 다름), ev: 주기마다 급등/급락이 터질 확률, mag: 급변 크기, crash: 급변이 급락일 확률 */
   var COINS = [
     { id: 'BTC', name: '비트코인', icon: '₿', real: true },
-    { id: 'EUN', name: '은혁코인', icon: '👑', base: 120000, vol: 0.9, ev: 0.07, mag: 0.4, crash: 0.4, desc: '은혁이 이름을 건 코인. 비싸고, 가끔 확 날아가.' },
-    { id: 'PNY', name: '푼돈코인', icon: '🪙', base: 45, vol: 1.3, ev: 0.12, mag: 0.6, crash: 0.5, desc: '한 개에 몇십 원. 많이 사서 한 방을 노려봐.' },
-    { id: 'CHK', name: '치킨코인', icon: '🍗', base: 180, vol: 1.2, ev: 0.15, mag: 0.6, crash: 0.5, desc: '값이 싸고 제일 정신없어. 급등락 천국.' },
-    { id: 'RMN', name: '라면코인', icon: '🍜', base: 950, vol: 0.6, ev: 0.04, mag: 0.25, crash: 0.5, desc: '서민 코인. 불어 터질 때도 있어.' },
-    { id: 'LUN', name: '루나코인', icon: '🌙', base: 3500, vol: 1.0, ev: 0.10, mag: 0.5, crash: 0.6, desc: '크게 오르고 크게 떨어져. 가끔 폭락해.' },
-    { id: 'RBT', name: '달토끼코인', icon: '🐰', base: 7200, vol: 1.1, ev: 0.10, mag: 0.5, crash: 0.45, desc: '깡충깡충 뛰어. 오를 땐 높이, 내릴 땐 깊이.' },
-    { id: 'OKC', name: '오케이코인', icon: '🆗', base: 25000, vol: 0.75, ev: 0.03, mag: 0.25, crash: 0.5, desc: '우리 카지노 대표 코인. 적당히 출렁여.' },
-    { id: 'TTL', name: '거북코인', icon: '🐢', base: 60000, vol: 0.25, ev: 0, mag: 0, crash: 0, desc: '느리고 얌전해. 큰돈은 안 되지만 덜 무서워.' },
-    { id: 'BLT', name: '번개코인', icon: '⚡', base: 280000, vol: 0.7, ev: 0.08, mag: 0.35, crash: 0.5, desc: '비싼 대신 번쩍 하는 순간에 크게 움직여.' },
-    { id: 'DIA', name: '다이아코인', icon: '💎', base: 2500000, vol: 0.35, ev: 0.02, mag: 0.2, crash: 0.5, desc: '제일 비싸고 묵직해. 한 개가 250만 원쯤.' }
+    { id: 'EUN', name: '은혁코인', icon: '👑', base: 120000, vol: 0.9, ep: 3600000, ev: 0.14, mag: 0.4, crash: 0.4, desc: '은혁이 이름을 건 코인. 비싸고, 가끔 확 날아가.' },
+    { id: 'PNY', name: '푼돈코인', icon: '🪙', base: 45, vol: 1.3, ep: 600000, ev: 0.04, mag: 0.6, crash: 0.5, desc: '한 개에 몇십 원. 많이 사서 한 방을 노려봐.' },
+    { id: 'CHK', name: '치킨코인', icon: '🍗', base: 180, vol: 1.2, ep: 900000, ev: 0.075, mag: 0.6, crash: 0.5, desc: '값이 싸고 제일 정신없어. 급등락 천국.' },
+    { id: 'RMN', name: '라면코인', icon: '🍜', base: 950, vol: 0.6, ep: 5400000, ev: 0.12, mag: 0.25, crash: 0.5, desc: '서민 코인. 불어 터질 때도 있어.' },
+    { id: 'LUN', name: '루나코인', icon: '🌙', base: 3500, vol: 1.0, ep: 2400000, ev: 0.133, mag: 0.5, crash: 0.6, desc: '크게 오르고 크게 떨어져. 가끔 폭락해.' },
+    { id: 'RBT', name: '달토끼코인', icon: '🐰', base: 7200, vol: 1.1, ep: 1200000, ev: 0.067, mag: 0.5, crash: 0.45, desc: '깡충깡충 뛰어. 오를 땐 높이, 내릴 땐 깊이.' },
+    { id: 'OKC', name: '오케이코인', icon: '🆗', base: 25000, vol: 0.75, ep: 7200000, ev: 0.12, mag: 0.25, crash: 0.5, desc: '우리 카지노 대표 코인. 적당히 출렁여.' },
+    { id: 'TTL', name: '거북코인', icon: '🐢', base: 60000, vol: 0.25, ep: 1800000, ev: 0, mag: 0, crash: 0, desc: '느리고 얌전해. 큰돈은 안 되지만 덜 무서워.' },
+    { id: 'BLT', name: '번개코인', icon: '⚡', base: 280000, vol: 0.7, ep: 3000000, ev: 0.133, mag: 0.35, crash: 0.5, desc: '비싼 대신 번쩍 하는 순간에 크게 움직여.' },
+    { id: 'DIA', name: '다이아코인', icon: '💎', base: 2500000, vol: 0.35, ep: 10800000, ev: 0.12, mag: 0.2, crash: 0.5, desc: '제일 비싸고 묵직해. 한 개가 250만 원쯤.' }
   ];
   var byId = {};          // 칸(slot) id -> 지금 상장돼 있는 코인 (상장폐지되면 새 코인으로 바뀐다)
   COINS.forEach(function (c) { c.slot = c.id; c.tk = c.id; c.gen = 0; c.listed = 0; byId[c.id] = c; });
@@ -55,10 +55,10 @@
     for (k = 0; k < LAYERS.length; k++) lp += LAYERS[k][1] * noise(s + k * 7919, t * SPEED / LAYERS[k][0]);
     lp *= c.vol * VOL_MULT;
     if (c.ev > 0) {                              // 급등/급락: 2분 동안 확 움직이고 20분 정도에 걸쳐 돌아온다
-      var e = Math.floor(t / EPOCH);
+      var EP = c.ep || EPOCH, RP = EP / 15, DC = EP * 2 / 3, e = Math.floor(t / EP);
       for (j = e - 2; j <= e; j++) {
         if (hash(s + 991, j) >= c.ev) continue;
-        var dt = t - j * EPOCH, shape = dt < RAMP ? dt / RAMP : Math.exp(-(dt - RAMP) / DECAY);
+        var dt = t - j * EP, shape = dt < RP ? dt / RP : Math.exp(-(dt - RP) / DC);
         lp += (hash(s + 17, j) < c.crash ? -1 : 1) * c.mag * VOL_MULT * shape;
       }
     }
@@ -75,9 +75,10 @@
     var sd = seedOf(slot) + gen * 104729, r = function (n) { return hash(sd, n); };
     var name = SYL[Math.floor(r(1) * SYL.length)] + SYL[Math.floor(r(2) * SYL.length)] + (r(3) < 0.4 ? SYL[Math.floor(r(4) * SYL.length)] : '') + '코인';
     var tk = ''; for (var i = 0; i < 3; i++) tk += String.fromCharCode(65 + Math.floor(r(10 + i) * 26));
+    var ep = 600000 * (1 + Math.floor(r(21) * 10));
     return { id: slot, slot: slot, tk: tk, gen: gen, seed: sd | 0, name: name, icon: ICONS[Math.floor(r(5) * ICONS.length)],
       base: Math.round(Math.exp(Math.log(100) + r(6) * (Math.log(3000000) - Math.log(100)))),
-      vol: 0.3 + r(7) * 1.0, ev: r(8) * 0.15, mag: 0.2 + r(9) * 0.4, crash: 0.4 + r(20) * 0.2,
+      vol: 0.3 + r(7) * 1.0, ep: ep, ev: Math.min(0.3, r(8) * 0.15 * ep / 1800000), mag: 0.2 + r(9) * 0.4, crash: 0.4 + r(20) * 0.2,
       desc: '새로 상장한 코인. 어떻게 될지는 아무도 몰라. 너무 떨어지면 상장폐지돼.', listed: 0 };
   }
   var SEG = {};         // slot -> [{ coin, from, to, scan }]
