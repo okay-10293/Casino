@@ -19,7 +19,7 @@ const FROM = Date.UTC(2026, 11, 2, 12), DAY = 86400000, IDS = ['EUN', 'PNY', 'CH
       if (c.gen !== g) { g = c.gen; count++; if (!ev) ev = { id, t, c }; }
     }
   }
-  check('60일 동안 폐지가 일어남 (' + count + '번)', count > 0 && count < 400);
+  check('60일 동안 폐지가 일어남 (' + count + '번)', count > 0 && count < 2000);
   check('두 화면에서 같은 때 같은 새 코인', JSON.stringify(CC().coinAt(ev.id, ev.t)) === JSON.stringify(CC2().coinAt(ev.id, ev.t)));
   check('새 코인은 이름/티커가 있고 처음 코인과 다름', /코인$/.test(ev.c.name) && /^[A-Z]{3}$/.test(ev.c.tk) && ev.c.listed === ev.t && ev.c.gen === 1);
   const before = CC().coinAt(ev.id, ev.t - 300000);

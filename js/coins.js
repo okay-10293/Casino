@@ -48,10 +48,11 @@
     return (a + (b - a) * u) * 2 - 1;
   }
   var LAYERS = [[172800000, 0.55], [21600000, 0.3], [3600000, 0.12], [600000, 0.05], [170000, 0.03], [70000, 0.02], [31000, 0.01], [14000, 0.007], [6300, 0.005], [2700, 0.006]];  // [주기(ms), 크기]
+  var SPEED = 2;               // 시세가 움직이는 속도 배수 (급등락 이벤트 주기는 그대로)
   var EPOCH = 1800000, RAMP = 120000, DECAY = 1200000;
   function priceAt(c, t) {
     var s = c.seed !== undefined ? c.seed : seedOf(c.id), lp = 0, k, j;
-    for (k = 0; k < LAYERS.length; k++) lp += LAYERS[k][1] * noise(s + k * 7919, t / LAYERS[k][0]);
+    for (k = 0; k < LAYERS.length; k++) lp += LAYERS[k][1] * noise(s + k * 7919, t * SPEED / LAYERS[k][0]);
     lp *= c.vol * VOL_MULT;
     if (c.ev > 0) {                              // 급등/급락: 2분 동안 확 움직이고 20분 정도에 걸쳐 돌아온다
       var e = Math.floor(t / EPOCH);
@@ -67,7 +68,7 @@
   /* ---------- 상장폐지: 시각만으로 정해지니까 서버 없이도 모두에게 같은 때 같은 코인이 폐지된다 ----------
      5분마다 가격을 보고, 상장가(base)의 2% 이하(최소 1원)로 떨어져 있으면 그 코인은 상장폐지.
      폐지된 자리에는 이름/티커/성격이 무작위인 새 코인이 상장한다. 비트코인은 폐지되지 않는다. */
-  var DELIST_FROM = Date.UTC(2026, 11, 2, 12, 0, 0), GRID = 300000, MIN_AGE = 1800000, DELIST_AT = 0.02;
+  var DELIST_FROM = Date.UTC(2026, 11, 2, 12, 0, 0), GRID = 300000, MIN_AGE = 1800000, DELIST_AT = 0.2;
   var SYL = ['별', '달', '콩', '밤', '솜', '구름', '딸기', '호랑', '곰', '바람', '돌', '불', '꿀', '감자', '고래', '부엉', '쿠', '뽀', '라', '미', '네', '토', '핑', '둥', '몽', '초', '하', '마', '두부', '떡', '파', '오리', '냥', '멍', '삐', '찹쌀'];
   var ICONS = ['🐶', '🐱', '🦊', '🐼', '🐸', '🦄', '🍀', '🌈', '🍩', '🍕', '🚀', '🎈', '🔮', '🧸', '🍑', '🥑', '🌵', '🛸', '🎲', '🧊', '🔥', '🌊', '🍄', '🦉'];
   function makeCoin(slot, gen) {
@@ -204,7 +205,7 @@
       function (v) { if (!manualBtc) { setBtc(v, true); checkAll(); render(); } },
       function () { if (!manualBtc) { setBtc((M.BTC.usd || 95000) * (1 + (C.rand(2001) - 1000) / 1000000), false); checkAll(); render(); } });
   }
-  function tick() { refreshVirtual(); checkAll(); if (tickN++ % 2 === 0) pollBtc(); render(); }
+  function tick() { refreshVirtual(); checkAll(); tickN++; pollBtc(); render(); }
   function startTicking() { if (timer) return; tickN = 0; tick(); timer = setInterval(tick, TICK); }
   function stopTicking() { clearInterval(timer); timer = null; }
   document.addEventListener('casino:tab', function (e) { if (e.detail === 'coins') startTicking(); else stopTicking(); });
@@ -326,7 +327,7 @@
     '<small class="rule" data-hint></small>' +
     '<div class="msg" data-msg></div>' +
     '<p class="rule" data-lev-rule hidden>레버리지는 오르면 배율만큼 더 벌고, 내리면 배율만큼 더 잃어. 가격이 진입가에서 1/배율(2배는 −50%, 3배는 −33%)만큼 떨어지면 청산돼서 증거금을 전부 잃어. 그래도 빚은 안 져. 코인마다 포지션은 하나씩이고, 열고 닫을 때 수수료(규모의 0.1%)가 붙어.</p>' +
-    '<p class="rule">가짜 게임머니로 하는 모의 투자야. 실제 코인/돈과 관련 없고 입출금도 없어. 수수료는 사고팔 때 각각 0.1%. 보유한 코인은 랭킹 잔액에 들어가지 않아. 가상 코인은 우리끼리 만든 가짜 코인이라 접속한 모두에게 같은 시세가 보여. 가격이 상장가의 2% 아래로 떨어지면 상장폐지돼서 보유량과 레버리지 포지션이 전부 사라지고, 그 자리에 이름이 무작위인 새 코인이 상장해. 비트코인은 폐지되지 않아. 거래 금액에 최소/최대 제한은 없어.</p>' +
+    '<p class="rule">가짜 게임머니로 하는 모의 투자야. 실제 코인/돈과 관련 없고 입출금도 없어. 수수료는 사고팔 때 각각 0.1%. 보유한 코인은 랭킹 잔액에 들어가지 않아. 가상 코인은 우리끼리 만든 가짜 코인이라 접속한 모두에게 같은 시세가 보여. 가격이 상장가의 20% 아래로 떨어지면 상장폐지돼서 보유량과 레버리지 포지션이 전부 사라지고, 그 자리에 이름이 무작위인 새 코인이 상장해. 비트코인은 폐지되지 않아. 거래 금액에 최소/최대 제한은 없어.</p>' +
     '</div>';
 
   var q = function (s) { return root.querySelector(s); };
