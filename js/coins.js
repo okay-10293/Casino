@@ -21,16 +21,16 @@
   /* base: 기준 가격(게임머니), vol: 변동폭, ep: 급등/급락 판정 주기(ms, 코인마다 다름), ev: 주기마다 급등/급락이 터질 확률, mag: 급변 크기, crash: 급변이 급락일 확률 */
   var COINS = [
     { id: 'BTC', name: '비트코인', icon: '₿', real: true },
-    { id: 'EUN', name: '은혁코인', icon: '👑', base: 120000, vol: 0.9, ep: 1800000, ev: 0.07, mag: 0.4, crash: 0.4, desc: '은혁이 이름을 건 코인. 비싸고, 가끔 확 날아가.' },
-    { id: 'PNY', name: '푼돈코인', icon: '🪙', base: 45, vol: 1.3, ep: 600000, ev: 0.04, mag: 0.6, crash: 0.5, desc: '한 개에 몇십 원. 많이 사서 한 방을 노려봐.' },
-    { id: 'CHK', name: '치킨코인', icon: '🍗', base: 180, vol: 1.2, ep: 900000, ev: 0.075, mag: 0.6, crash: 0.5, desc: '값이 싸고 제일 정신없어. 급등락 천국.' },
-    { id: 'RMN', name: '라면코인', icon: '🍜', base: 950, vol: 0.6, ep: 1800000, ev: 0.04, mag: 0.25, crash: 0.5, desc: '서민 코인. 불어 터질 때도 있어.' },
-    { id: 'LUN', name: '루나코인', icon: '🌙', base: 3500, vol: 1.0, ep: 1800000, ev: 0.1, mag: 0.5, crash: 0.6, desc: '크게 오르고 크게 떨어져. 가끔 폭락해.' },
-    { id: 'RBT', name: '달토끼코인', icon: '🐰', base: 7200, vol: 1.1, ep: 1200000, ev: 0.067, mag: 0.5, crash: 0.45, desc: '깡충깡충 뛰어. 오를 땐 높이, 내릴 땐 깊이.' },
-    { id: 'OKC', name: '오케이코인', icon: '🆗', base: 25000, vol: 0.75, ep: 1800000, ev: 0.03, mag: 0.25, crash: 0.5, desc: '우리 카지노 대표 코인. 적당히 출렁여.' },
-    { id: 'TTL', name: '거북코인', icon: '🐢', base: 60000, vol: 0.25, ep: 1800000, ev: 0, mag: 0, crash: 0, desc: '느리고 얌전해. 큰돈은 안 되지만 덜 무서워.' },
-    { id: 'BLT', name: '번개코인', icon: '⚡', base: 280000, vol: 0.7, ep: 1800000, ev: 0.08, mag: 0.35, crash: 0.5, desc: '비싼 대신 번쩍 하는 순간에 크게 움직여.' },
-    { id: 'DIA', name: '다이아코인', icon: '💎', base: 2500000, vol: 0.35, ep: 1800000, ev: 0.02, mag: 0.2, crash: 0.5, desc: '제일 비싸고 묵직해. 한 개가 250만 원쯤.' }
+    { id: 'EUN', name: '은혁코인', icon: '👑', base: 120000, vol: 0.9, ep: 1800000, ev: 0.07, mag: 0.4, crash: 0.4, desc: '한 번에 중간 정도로 움직여. 값이 비싸서 한 방이 커.' },
+    { id: 'PNY', name: '푼돈코인', icon: '🪙', base: 45, vol: 1.6, ep: 600000, ev: 0.04, mag: 0.6, crash: 0.5, desc: '한 번에 크게 출렁여. 몇십 원짜리라 눈 깜짝하면 뒤집혀.' },
+    { id: 'CHK', name: '치킨코인', icon: '🍗', base: 180, vol: 1.8, ep: 900000, ev: 0.075, mag: 0.6, crash: 0.5, desc: '한 번에 제일 크게 출렁여. 정신 못 차려.' },
+    { id: 'RMN', name: '라면코인', icon: '🍜', base: 950, vol: 0.4, ep: 1800000, ev: 0.04, mag: 0.25, crash: 0.5, desc: '한 번에 작게 움직여. 서민 코인.' },
+    { id: 'LUN', name: '루나코인', icon: '🌙', base: 3500, vol: 1.3, ep: 1800000, ev: 0.1, mag: 0.5, crash: 0.6, desc: '한 번에 크게 움직여. 올라도 내려도 시원시원해.' },
+    { id: 'RBT', name: '달토끼코인', icon: '🐰', base: 7200, vol: 1.0, ep: 1200000, ev: 0.067, mag: 0.5, crash: 0.45, desc: '한 번에 중간 정도로 움직여. 깡충깡충.' },
+    { id: 'OKC', name: '오케이코인', icon: '🆗', base: 25000, vol: 0.7, ep: 1800000, ev: 0.03, mag: 0.25, crash: 0.5, desc: '한 번에 중간보다 조금 작게 움직여. 우리 카지노 대표 코인.' },
+    { id: 'TTL', name: '거북코인', icon: '🐢', base: 60000, vol: 0.15, ep: 1800000, ev: 0, mag: 0, crash: 0, desc: '한 번에 거의 안 움직여. 큰돈은 안 되지만 덜 무서워.' },
+    { id: 'BLT', name: '번개코인', icon: '⚡', base: 280000, vol: 1.5, ep: 1800000, ev: 0.08, mag: 0.35, crash: 0.5, desc: '한 번에 크게 움직여. 번쩍 하는 순간에 확 변해.' },
+    { id: 'DIA', name: '다이아코인', icon: '💎', base: 2500000, vol: 0.3, ep: 1800000, ev: 0.02, mag: 0.2, crash: 0.5, desc: '한 번에 작게 움직여. 제일 비싸고 묵직해. 한 개가 250만 원쯤.' }
   ];
   var byId = {};          // 칸(slot) id -> 지금 상장돼 있는 코인 (상장폐지되면 새 코인으로 바뀐다)
   COINS.forEach(function (c) { c.slot = c.id; c.tk = c.id; c.gen = 0; c.listed = 0; byId[c.id] = c; });
@@ -47,16 +47,38 @@
     var a = hash(s, i), b = hash(s, i + 1);
     return (a + (b - a) * u) * 2 - 1;
   }
-  var LAYERS = [[172800000, 0.55], [21600000, 0.3], [3600000, 0.12], [600000, 0.05], [170000, 0.03], [70000, 0.02], [31000, 0.01], [14000, 0.007], [6300, 0.005], [2700, 0.006]];  // [주기(ms), 크기]
-  var SPEED = 2;               // 시세가 움직이는 속도 배수 (급등락 이벤트 주기는 그대로)
-  var EPOCH = 1800000, RAMP = 120000, DECAY = 1200000;
+  /* 시세 = 브라운 운동(무작위 걷기)을 시각에서 바로 계산한 값. 한 번 오르면 다음에 어느 쪽으로 갈지 아무도 몰라야 해서
+     "이미 오른 만큼 되돌린다 / 계속 오른다" 같은 경향이 없게 만들었다. 구간(BLOCK_S초)의 양 끝을 0으로 묶은 브리지 두 개를
+     엇갈리게 섞어서 값이 한없이 멀어지지 않고, 어느 시각이든 O(17)번 계산으로 나온다. */
+  var SPEED = 2;               // 시세가 움직이는 속도 배수
+  var SIG = 0.00118;           // 시뮬레이션 1초당 변동 크기(√초 기준, vol 1 코인)
+  var BLEV = 17, BLOCK_S = 131072;   // 2^17 시뮬레이션 초 (실제 약 18시간)
+  var EPOCH = 1800000;
+  function gauss(s, key) {
+    var u = Math.max(1e-9, hash(s, key)), v = hash(s ^ 0x5bd1e995, key);
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(6.283185307179586 * v);
+  }
+  function bridge(s, x) {      // x: 시뮬레이션 초. 구간 [0, BLOCK_S]에서 양 끝이 0인 브라운 브리지의 x 지점 값
+    var a = 0, b = 0, lo = 0, len = BLOCK_S, idx = 0, lv = BLEV, m, half;
+    while (len > 1) {
+      half = len / 2;
+      m = (a + b) / 2 + gauss(s, idx * 32 + lv) * SIG * Math.sqrt(len) / 2;
+      if (x < lo + half) { b = m; idx = idx * 2; } else { a = m; lo += half; idx = idx * 2 + 1; }
+      len = half; lv--;
+    }
+    return a + (b - a) * (x - lo) / len;
+  }
+  function walk(s, t) {
+    var x = t * SPEED / 1000, k = Math.floor(x / BLOCK_S), u = (x - k * BLOCK_S) / BLOCK_S;
+    var k2 = Math.floor((x - BLOCK_S / 2) / BLOCK_S), u2 = (x - BLOCK_S / 2 - k2 * BLOCK_S) / BLOCK_S;
+    var w = Math.sin(Math.PI * u); w *= w;
+    return w * bridge(s + k * 7919, u * BLOCK_S) + (1 - w) * bridge(s + 31337 + k2 * 7919, u2 * BLOCK_S);
+  }
   function priceAt(c, t) {
-    var s = c.seed !== undefined ? c.seed : seedOf(c.id), lp = 0, k, j;
-    for (k = 0; k < LAYERS.length; k++) lp += LAYERS[k][1] * noise(s + k * 7919, t * SPEED / LAYERS[k][0]);
-    lp *= c.vol * VOL_MULT;
-    if (c.ev > 0) {                              // 급등/급락: 2분 동안 확 움직이고 20분 정도에 걸쳐 돌아온다
-      var EP = c.ep || EPOCH, RP = EP / 15, DC = EP * 2 / 3, e = Math.floor(t / EP);
-      for (j = e - 2; j <= e; j++) {
+    var s = c.seed !== undefined ? c.seed : seedOf(c.id), lp = walk(s, t) * c.vol * VOL_MULT, j;
+    if (c.ev > 0) {                              // 급등/급락: 15초 만에 확 움직이고, 아주 천천히(주기의 4배 시간에 걸쳐) 돌아온다
+      var EP = c.ep || EPOCH, RP = 15000, DC = EP * 4, e = Math.floor(t / EP);
+      for (j = e - 20; j <= e; j++) {
         if (hash(s + 991, j) >= c.ev) continue;
         var dt = t - j * EP, shape = dt < RP ? dt / RP : Math.exp(-(dt - RP) / DC);
         lp += (hash(s + 17, j) < c.crash ? -1 : 1) * c.mag * VOL_MULT * shape;
@@ -68,7 +90,7 @@
   /* ---------- 상장폐지: 시각만으로 정해지니까 서버 없이도 모두에게 같은 때 같은 코인이 폐지된다 ----------
      5분마다 가격을 보고, 상장가(base)의 2% 이하(최소 1원)로 떨어져 있으면 그 코인은 상장폐지.
      폐지된 자리에는 이름/티커/성격이 무작위인 새 코인이 상장한다. 비트코인은 폐지되지 않는다. */
-  var DELIST_FROM = Date.UTC(2026, 11, 2, 12, 0, 0), GRID = 300000, MIN_AGE = 1800000, DELIST_AT = 0.2;
+  var DELIST_FROM = Date.UTC(2026, 11, 2, 12, 0, 0), GRID = 300000, MIN_AGE = 1800000, DELIST_AT = 0.3;
   var SYL = ['별', '달', '콩', '밤', '솜', '구름', '딸기', '호랑', '곰', '바람', '돌', '불', '꿀', '감자', '고래', '부엉', '쿠', '뽀', '라', '미', '네', '토', '핑', '둥', '몽', '초', '하', '마', '두부', '떡', '파', '오리', '냥', '멍', '삐', '찹쌀'];
   var ICONS = ['🐶', '🐱', '🦊', '🐼', '🐸', '🦄', '🍀', '🌈', '🍩', '🍕', '🚀', '🎈', '🔮', '🧸', '🍑', '🥑', '🌵', '🛸', '🎲', '🧊', '🔥', '🌊', '🍄', '🦉'];
   function makeCoin(slot, gen) {
@@ -76,10 +98,13 @@
     var name = SYL[Math.floor(r(1) * SYL.length)] + SYL[Math.floor(r(2) * SYL.length)] + (r(3) < 0.4 ? SYL[Math.floor(r(4) * SYL.length)] : '') + '코인';
     var tk = ''; for (var i = 0; i < 3; i++) tk += String.fromCharCode(65 + Math.floor(r(10 + i) * 26));
     var ep = 600000 * (1 + Math.floor(r(21) * 3));
-    return { id: slot, slot: slot, tk: tk, gen: gen, seed: sd | 0, name: name, icon: ICONS[Math.floor(r(5) * ICONS.length)],
+    var vol = Math.exp(Math.log(0.15) + r(7) * (Math.log(1.8) - Math.log(0.15)));
+    var cc = { id: slot, slot: slot, tk: tk, gen: gen, seed: sd | 0, name: name, icon: ICONS[Math.floor(r(5) * ICONS.length)],
       base: Math.round(Math.exp(Math.log(100) + r(6) * (Math.log(3000000) - Math.log(100)))),
-      vol: 0.3 + r(7) * 1.0, ep: ep, ev: Math.min(0.3, r(8) * 0.15 * ep / 1800000), mag: 0.2 + r(9) * 0.4, crash: 0.4 + r(20) * 0.2,
-      desc: '새로 상장한 코인. 어떻게 될지는 아무도 몰라. 너무 떨어지면 상장폐지돼.', listed: 0 };
+      vol: vol, ep: ep, ev: Math.min(0.3, r(8) * 0.15 * ep / 1800000), mag: 0.2 + r(9) * 0.4, crash: 0.4 + r(20) * 0.2,
+      desc: '', listed: 0 };
+    cc.desc = '새로 상장한 코인. ' + (vol < 0.5 ? '한 번에 작게 움직여.' : vol > 1.1 ? '한 번에 크게 출렁여.' : '한 번에 중간 정도로 움직여.') + ' 너무 떨어지면 상장폐지돼.';
+    return cc;
   }
   var SEG = {};         // slot -> [{ coin, from, to, scan }]
   function segsOf(slot, t) {

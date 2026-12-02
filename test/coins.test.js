@@ -30,7 +30,7 @@ const CC = () => w.CasinoCoins;
   }
   check('다른 브라우저 탭에서도 같은 시각이면 같은 가격', same);
   check('가격은 항상 1 이상의 정수', pos);
-  const vol = id => { let s = 0, n = 0; for (let i = 0; i < 336; i++) { const t = T0 + i * 3600000; s += Math.abs(CC().priceAt(id, t + 3600000) / CC().priceAt(id, t) - 1); n++; } return s / n; };
+  const vol = id => { let s = 0, n = 0; for (let i = 0; i < 336; i++) { const t = T0 + i * 3600000; s += Math.abs(Math.log(CC().priceAt(id, t + 3600000) / CC().priceAt(id, t))); n++; } return s / n; };
   const vTTL = vol('TTL'), vOKC = vol('OKC'), vCHK = vol('CHK');
   check('거북 < 오케이 < 치킨 순으로 출렁임 (' + [vTTL, vOKC, vCHK].map(x => (x * 100).toFixed(1) + '%').join(' / ') + ')', vTTL < vOKC && vOKC < vCHK);
 

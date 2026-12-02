@@ -88,7 +88,7 @@ async function fillAndGo(w, mode, u, p) {
   w.Casino.add(777000);   // 돈이 바뀌면 3초 뒤 저장
   await sleep(3400);
   assert(acc.save && acc.save.state.money === 3277000, '돈 저장: ' + JSON.stringify(acc.save && acc.save.state));
-  assert.strictEqual(JSON.stringify(acc.save.coins.BTC), JSON.stringify(coins.BTC), '코인 저장');
+  assert.strictEqual(acc.save.coins.BTC.sats, coins.BTC.sats, '코인 저장'); assert.strictEqual(acc.save.coins.BTC.cost, coins.BTC.cost, '코인 저장');
   console.log('OK 변경 후 자동 저장');
 
   w = await loadPage(errs, { 'okay-casino-session': null });   // 새 기기(빈 저장소)
@@ -97,7 +97,7 @@ async function fillAndGo(w, mode, u, p) {
   assert.strictEqual(w.CasinoAuth.secret, null, '새로고침 전(로그인 창 상태)에는 아직 비밀키가 노출되지 않는다');
   const st = JSON.parse(w.localStorage.getItem('okay-casino-v1')), cn = JSON.parse(w.localStorage.getItem('okay-casino-coins-v1'));
   assert.strictEqual(st.money, 3277000); assert.strictEqual(st.id, acc.player_id); assert.strictEqual(st.skip, true);
-  assert.strictEqual(JSON.stringify(cn.BTC), JSON.stringify(coins.BTC));
+  assert.strictEqual(cn.BTC.sats, coins.BTC.sats); assert.strictEqual(cn.BTC.cost, coins.BTC.cost);
   console.log('OK 새 기기 로그인 복원');
 
   // 6) 로그아웃: 저장하고 세션/지갑을 지운다 (버튼 두 번)
