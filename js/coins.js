@@ -21,16 +21,16 @@
   /* base: 기준 가격(게임머니), vol: 변동폭, ep: 급등/급락 판정 주기(ms, 코인마다 다름), ev: 주기마다 급등/급락이 터질 확률, mag: 급변 크기, crash: 급변이 급락일 확률 */
   var COINS = [
     { id: 'BTC', name: '비트코인', icon: '₿', real: true },
-    { id: 'EUN', name: '은혁코인', icon: '👑', base: 120000, vol: 0.9, ep: 1800000, ev: 0.07, mag: 0.4, crash: 0.4, desc: '한 번에 중간 정도로 움직여. 값이 비싸서 한 방이 커.' },
+    { id: 'EUN', name: '은혁코인', icon: '👑', keep: true, base: 120000, vol: 0.9, ep: 1800000, ev: 0.07, mag: 0.4, crash: 0.4, desc: '한 번에 중간 정도로 움직여. 값이 비싸서 한 방이 커.' },
     { id: 'PNY', name: '푼돈코인', icon: '🪙', base: 45, vol: 1.6, ep: 600000, ev: 0.04, mag: 0.6, crash: 0.5, desc: '한 번에 크게 출렁여. 몇십 원짜리라 눈 깜짝하면 뒤집혀.' },
     { id: 'CHK', name: '치킨코인', icon: '🍗', base: 180, vol: 1.8, ep: 900000, ev: 0.075, mag: 0.6, crash: 0.5, desc: '한 번에 제일 크게 출렁여. 정신 못 차려.' },
     { id: 'RMN', name: '라면코인', icon: '🍜', base: 950, vol: 0.4, ep: 1800000, ev: 0.04, mag: 0.25, crash: 0.5, desc: '한 번에 작게 움직여. 서민 코인.' },
     { id: 'LUN', name: '루나코인', icon: '🌙', base: 3500, vol: 1.3, ep: 1800000, ev: 0.1, mag: 0.5, crash: 0.6, desc: '한 번에 크게 움직여. 올라도 내려도 시원시원해.' },
     { id: 'RBT', name: '달토끼코인', icon: '🐰', base: 7200, vol: 1.0, ep: 1200000, ev: 0.067, mag: 0.5, crash: 0.45, desc: '한 번에 중간 정도로 움직여. 깡충깡충.' },
-    { id: 'OKC', name: '오케이코인', icon: '🆗', base: 25000, vol: 0.7, ep: 1800000, ev: 0.03, mag: 0.25, crash: 0.5, desc: '한 번에 중간보다 조금 작게 움직여. 우리 카지노 대표 코인.' },
-    { id: 'TTL', name: '거북코인', icon: '🐢', base: 60000, vol: 0.15, ep: 1800000, ev: 0, mag: 0, crash: 0, desc: '한 번에 거의 안 움직여. 큰돈은 안 되지만 덜 무서워.' },
+    { id: 'OKC', name: '오케이코인', icon: '🆗', keep: true, base: 25000, vol: 0.7, ep: 1800000, ev: 0.03, mag: 0.25, crash: 0.5, desc: '한 번에 중간보다 조금 작게 움직여. 우리 카지노 대표 코인.' },
+    { id: 'TTL', name: '거북코인', icon: '🐢', keep: true, base: 60000, vol: 0.15, ep: 1800000, ev: 0, mag: 0, crash: 0, desc: '한 번에 거의 안 움직여. 큰돈은 안 되지만 덜 무서워.' },
     { id: 'BLT', name: '번개코인', icon: '⚡', base: 280000, vol: 1.5, ep: 1800000, ev: 0.08, mag: 0.35, crash: 0.5, desc: '한 번에 크게 움직여. 번쩍 하는 순간에 확 변해.' },
-    { id: 'DIA', name: '다이아코인', icon: '💎', base: 2500000, vol: 0.3, ep: 1800000, ev: 0.02, mag: 0.2, crash: 0.5, desc: '한 번에 작게 움직여. 제일 비싸고 묵직해. 한 개가 250만 원쯤.' }
+    { id: 'DIA', name: '다이아코인', icon: '💎', keep: true, base: 2500000, vol: 0.3, ep: 1800000, ev: 0.02, mag: 0.2, crash: 0.5, desc: '한 번에 작게 움직여. 제일 비싸고 묵직해. 한 개가 250만 원쯤.' }
   ];
   var byId = {};          // 칸(slot) id -> 지금 상장돼 있는 코인 (상장폐지되면 새 코인으로 바뀐다)
   COINS.forEach(function (c) { c.slot = c.id; c.tk = c.id; c.gen = 0; c.listed = 0; byId[c.id] = c; });
@@ -89,7 +89,7 @@
 
   /* ---------- 상장폐지: 시각만으로 정해지니까 서버 없이도 모두에게 같은 때 같은 코인이 폐지된다 ----------
      5분마다 가격을 보고, 상장가(base)의 2% 이하(최소 1원)로 떨어져 있으면 그 코인은 상장폐지.
-     폐지된 자리에는 이름/티커/성격이 무작위인 새 코인이 상장한다. 비트코인은 폐지되지 않는다. */
+     폐지된 자리에는 이름/티커/성격이 무작위인 새 코인이 상장한다. 비트코인과 마스코트 코인(`keep: true`: 은혁·오케이·거북·다이아)은 폐지되지 않는다. */
   var DELIST_FROM = Date.UTC(2026, 11, 2, 12, 0, 0), GRID = 300000, MIN_AGE = 1800000, DELIST_AT = 0.3;
   var SYL = ['별', '달', '콩', '밤', '솜', '구름', '딸기', '호랑', '곰', '바람', '돌', '불', '꿀', '감자', '고래', '부엉', '쿠', '뽀', '라', '미', '네', '토', '핑', '둥', '몽', '초', '하', '마', '두부', '떡', '파', '오리', '냥', '멍', '삐', '찹쌀'];
   var ICONS = ['🐶', '🐱', '🦊', '🐼', '🐸', '🦄', '🍀', '🌈', '🍩', '🍕', '🚀', '🎈', '🔮', '🧸', '🍑', '🥑', '🌵', '🛸', '🎲', '🧊', '🔥', '🌊', '🍄', '🦉'];
@@ -114,7 +114,7 @@
     while (last.scan + GRID <= t) {
       last.scan += GRID;
       var age0 = Math.max(last.from, DELIST_FROM);
-      if (last.scan - age0 >= MIN_AGE && priceAt(last.coin, last.scan) <= Math.max(1, last.coin.base * DELIST_AT)) {
+      if (!last.coin.keep && last.scan - age0 >= MIN_AGE && priceAt(last.coin, last.scan) <= Math.max(1, last.coin.base * DELIST_AT)) {
         last.to = last.scan;
         var nc = makeCoin(slot, last.coin.gen + 1); nc.listed = last.scan;
         last = { coin: nc, from: last.scan, to: Infinity, scan: last.scan };

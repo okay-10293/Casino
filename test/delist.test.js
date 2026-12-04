@@ -6,9 +6,10 @@ const q = s => d.querySelector(s), bal = () => Number(q('#balance').textContent.
 const type = v => { q('#g-coins [data-amount]').value = String(v); q('#g-coins [data-amount]').dispatchEvent(new w.Event('input', { bubbles: true })); };
 let fails = 0; const check = (n, c) => { console.log(c ? 'OK  ' : 'FAIL', n); if (!c) fails++; };
 const CC = () => w.CasinoCoins, CC2 = () => dom2.window.CasinoCoins;
-const FROM = Date.UTC(2026, 11, 2, 12), DAY = 86400000, IDS = ['EUN', 'PNY', 'CHK', 'RMN', 'LUN', 'RBT', 'OKC', 'TTL', 'BLT', 'DIA'];
+const FROM = Date.UTC(2026, 11, 2, 12), DAY = 86400000, IDS = ['PNY', 'CHK', 'RMN', 'LUN', 'RBT', 'BLT'];
 (async () => {
   await sleep(50);
+  check('마스코트 코인(은혁·오케이·거북·다이아)은 90일 동안 폐지 안 됨', ['EUN', 'OKC', 'TTL', 'DIA'].every(id => { for (let t = FROM; t < FROM + 90 * DAY; t += 300000) if (CC().coinAt(id, t).gen !== 0) return false; return true; }));
   check('폐지 시작 전에는 전부 처음 코인', IDS.every(id => CC().coinAt(id, FROM - DAY).gen === 0 && CC().coinAt(id, FROM).gen === 0));
   // 60일 안에 폐지 찾기
   let ev = null, count = 0;
